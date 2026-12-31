@@ -104,12 +104,17 @@ public class MainActivity extends Activity{
   fadeAnim.setInterpolator(new android.view.animation.LinearInterpolator());
   fadeAnim.addUpdateListener(a->{fadeView.phase=(float)a.getAnimatedValue();fadeView.invalidate();});fadeAnim.start();}
  void stopFade(){if(fadeAnim!=null){fadeAnim.cancel();fadeAnim=null;}}
+ public void onBackPressed(){if(!tab.equals("Home"))show("Home");else super.onBackPressed();}
  public void onConfigurationChanged(android.content.res.Configuration nc){super.onConfigurationChanged(nc);String t=tab;build();show(t);}
  protected void onDestroy(){stopFade();ex.shutdownNow();super.onDestroy();}
  protected void onPause(){stopFade();super.onPause();}
  protected void onResume(){super.onResume();startFade();}
  static boolean autoChecked=false;
- GradientDrawable gradBg(int r){GradientDrawable g=new GradientDrawable();g.setColor(ACC);g.setCornerRadius(dp(999));return g;} // Concept3: flat lavender pill, no gradient
+ GradientDrawable gradBg(int r){GradientDrawable g=new GradientDrawable();if(preset()==0){g.setColor(ACC);}else{g.setOrientation(GradientDrawable.Orientation.LEFT_RIGHT);g.setColors(new int[]{PINK,ACC});}g.setCornerRadius(dp(999));return g;}
+ // Dev made presets: full layouts, not recolors. 0 Minimal, 1 Kyubi Shrine, 2 Mischief Fox
+ int preset(){return p==null?0:Math.max(0,Math.min(2,p.getInt("dev_preset",0)));}
+ String[] PRESETS={"Modern Minimal Kitsune","Kyubi Shrine","Mischief Fox"};
+ String[] PRESET_SUB={"Minimal \u00b7 AMOLED \u00b7 Zen","Mythic \u00b7 Reverent \u00b7 Guardian","Playful \u00b7 Bouncy \u00b7 Mischievous"};
  // name, bg, card, accent, accent2, muted
  String[][] THEMES={
   {"Modern Minimal Kitsune","#000000","#050508","#A78BFA","#7C6CF0","#9A93B8"},
@@ -146,7 +151,7 @@ public class MainActivity extends Activity{
   int[] f=activeFade();p.edit().putInt("ui_bg",BG).putInt("ui_card",CARD).putInt("ui_card1",CARD1).putInt("ui_card2",CARD2).putInt("ui_acc",ACC).putInt("ui_mut",MUT).putInt("ui_fade0",f[0]).putInt("ui_fade1",f[1]).apply();}
  int dp(int v){return (int)(v*getResources().getDisplayMetrics().density);}
  GradientDrawable bg(int c,int r){GradientDrawable g=new GradientDrawable();g.setColor(c);g.setCornerRadius(dp(r));g.setStroke(dp(1),alpha(MUT,0x33));return g;}
- GradientDrawable cardBg(int r){GradientDrawable g=new GradientDrawable();g.setColor(CARD);g.setCornerRadius(dp(Math.min(r,14)));g.setStroke(dp(1),alpha(MUT,0x26));return g;} // Concept3 flat, hairline
+ GradientDrawable cardBg(int r){GradientDrawable g=new GradientDrawable();if(preset()==0){g.setColor(CARD);g.setCornerRadius(dp(Math.min(r,14)));g.setStroke(dp(1),alpha(MUT,0x26));}else{g.setOrientation(GradientDrawable.Orientation.TOP_BOTTOM);g.setColors(new int[]{CARD1,CARD2});g.setCornerRadius(dp(24));g.setStroke(dp(1),alpha(PINK,0x44));}return g;}
  void styleInput(EditText e){e.setBackground(cardBg(16));e.setPadding(dp(16),dp(12),dp(16),dp(12));e.setHintTextColor(alpha(MUT,0x99));
   LinearLayout.LayoutParams l=new LinearLayout.LayoutParams(-1,-2);l.setMargins(0,dp(6),0,dp(6));e.setLayoutParams(l);}
  void styleSwitch(Switch s){try{int[][] st={{android.R.attr.state_checked},{-android.R.attr.state_checked}};
@@ -200,20 +205,17 @@ public class MainActivity extends Activity{
  void build(){stopFade();root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(BG);
   // Concept3 top bar: line fox, SleekGisk / MINIMAL, search, overflow — flat black, no hero banner
   LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setPadding(dp(18),dp(14),dp(18),dp(10));
-  top.addView(assetImg("kitsune-logo.png"),new LinearLayout.LayoutParams(dp(40),dp(40)));
+  top.addView(assetImg(preset()==1?"kyubi-logo.png":preset()==2?"mischief-logo.png":"kitsune-logo.png"),new LinearLayout.LayoutParams(dp(40),dp(40)));
   LinearLayout ttl=new LinearLayout(this);ttl.setOrientation(1);ttl.setPadding(dp(10),0,0,0);
-  ttl.addView(tv("SleekGisk",18,TXT,false));TextView mn=tv("M I N I M A L",9,MUT,false);ttl.addView(mn);top.addView(ttl,new LinearLayout.LayoutParams(0,-2,1));
+  ttl.addView(tv("SleekGisk",18,TXT,false));TextView mn=tv(preset()==1?"K Y U B I   S H R I N E":preset()==2?"\u2726 Mischief Mode":"M I N I M A L",9,preset()==2?PINK:MUT,false);ttl.addView(mn);top.addView(ttl,new LinearLayout.LayoutParams(0,-2,1));
   status=tv("",11,MUT,false);status.setVisibility(View.GONE);top.addView(status);
   Button search=new Button(this);search.setText("⌕");search.setTextSize(20);search.setTextColor(TXT);search.setBackground(bg(0x00000000,999));search.setContentDescription("Search modules");search.setOnClickListener(v->show("Repos"));top.addView(search,new LinearLayout.LayoutParams(dp(44),dp(44)));
   Button more=new Button(this);more.setText("···");more.setTextSize(18);more.setTextColor(TXT);more.setBackground(bg(0x00000000,999));more.setContentDescription("Settings");more.setOnClickListener(v->show("Settings"));top.addView(more,new LinearLayout.LayoutParams(dp(44),dp(44)));
   root.addView(top);root.addView(hairline());
   scrollView=new ScrollView(this);content=new LinearLayout(this);content.setOrientation(1);content.setPadding(0,dp(4),0,dp(20));scrollView.addView(content);root.addView(scrollView,new LinearLayout.LayoutParams(-1,0,1));
-  nav=new LinearLayout(this);nav.setBackgroundColor(BG);nav.setPadding(dp(4),dp(4),dp(4),dp(10));
-  LinearLayout navWrap=new LinearLayout(this);navWrap.setOrientation(1);navWrap.addView(hairline());navWrap.addView(nav);
-  String[][] tabs={{"⌂","Home"},{"▤","Modules"},{"⚿","Superuser"},{"›_","Terminal"},{"⚙","Settings"}};
-  for(String[] t:tabs){Button b=new Button(this);b.setText(t[0]+"\n"+t[1]);b.setTag(t[1]);b.setAllCaps(false);b.setTypeface(font());b.setTextSize(10);b.setTextColor(MUT);b.setBackground(bg(0x00000000,0));b.setPadding(dp(2),dp(4),dp(2),dp(4));b.setMinHeight(dp(52));b.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));b.setContentDescription(t[1]+" tab");b.setOnClickListener(v->show(t[1]));nav.addView(b);}
-  root.addView(navWrap);setContentView(root);}
- void show(String t){tab=t;showGen++;gatedBtns.clear();gatedBase.clear();gatedExtra.clear();gatedStyle.clear();content.removeAllViews();for(int i=0;i<nav.getChildCount();i++){Button b=(Button)nav.getChildAt(i);boolean sel=t.equals(b.getTag());b.setBackground(bg(0x00000000,0));b.setTextColor(sel?ACC:MUT);}
+  nav=null;setContentView(root);} // no bottom tabs: home rows + top bar navigate
+ void show(String t){tab=t;showGen++;gatedBtns.clear();gatedBase.clear();gatedExtra.clear();gatedStyle.clear();content.removeAllViews();
+  if(!t.equals("Home")){LinearLayout back=new LinearLayout(this);back.setPadding(dp(16),dp(6),dp(16),0);Button bb=btn("\u2039  Home",false);bb.setLayoutParams(new LinearLayout.LayoutParams(dp(120),-2));bb.setOnClickListener(v->show("Home"));back.addView(bb);content.addView(back);}
   if(t.equals("Home"))home();else if(t.equals("Misc"))device();else if(t.equals("Modules"))modules();else if(t.equals("Repos"))repos();else if(t.equals("Superuser"))superuser();else if(t.equals("Terminal"))terminal();else settings();}
 
  void logEvent(String e){if(p.getInt("log_level",1)==0)return;String old=p.getString("timeline","");String ts=new java.text.SimpleDateFormat("MMM d HH:mm",java.util.Locale.US).format(new java.util.Date());String nw=ts+"  "+e+(old.isEmpty()?"":"\n"+old);String[] ls=nw.split("\n");if(ls.length>8)nw=String.join("\n",java.util.Arrays.copyOf(ls,8));p.edit().putString("timeline",nw).apply();}
@@ -221,7 +223,7 @@ public class MainActivity extends Activity{
  // Risk heuristic, explained in UI: scripts/webroot = more surface, pending remove = highest attention
  LinearLayout riskMeter(boolean dis,boolean pend,boolean action,boolean webui){int score=pend?3:(action&&webui)?3:(action||webui)?2:1;String lab=score==3?"▲ Risk: High":score==2?"▲ Risk: Medium":"● Risk: Low";int col=score==3?DANGER:score==2?EMBER:TEAL;LinearLayout r=new LinearLayout(this);r.setGravity(Gravity.CENTER_VERTICAL);r.setPadding(0,dp(6),0,dp(2));r.addView(tv(lab+"  ",12,col,true));for(int i=0;i<3;i++){View seg=new View(this);GradientDrawable gd=new GradientDrawable();gd.setColor(i<score?col:0xFF2A2138);gd.setCornerRadius(dp(4));seg.setBackground(gd);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(36),dp(8));lp.setMargins(dp(2),0,dp(2),0);r.addView(seg,lp);}r.setContentDescription(lab);return r;}
  LinearLayout stepper(String[] steps,int active){LinearLayout r=new LinearLayout(this);r.setPadding(0,dp(8),0,dp(4));for(int i=0;i<steps.length;i++){LinearLayout col=new LinearLayout(this);col.setOrientation(1);col.setGravity(Gravity.CENTER_HORIZONTAL);TextView dot=tv(i<active?"✓":String.valueOf(i+1),13,i<=active?Color.WHITE:MUT,true);dot.setGravity(Gravity.CENTER);GradientDrawable gd=new GradientDrawable();gd.setShape(GradientDrawable.OVAL);if(i<=active){gd.setColors(new int[]{PINK,ACC});}else gd.setColor(0xFF2A2138);gd.setStroke(dp(1),0x66FFFFFF);dot.setBackground(gd);col.addView(dot,new LinearLayout.LayoutParams(dp(30),dp(30)));TextView lb=tv(steps[i],11,i==active?TXT:MUT,i==active);lb.setGravity(Gravity.CENTER);col.addView(lb);r.addView(col,new LinearLayout.LayoutParams(0,-2,1));if(i<steps.length-1){View line=new View(this);line.setBackgroundColor(i<active?TEAL:0xFF2A2138);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(2),1);lp.setMargins(0,dp(15),0,0);r.addView(line,lp);}}return r;}
- void home(){
+ void home(){if(preset()==1){homeKyubi();return;}if(preset()==2){homeMischief();return;}
   // Concept3 hero: line fox + kanji, ROOT STATUS, moon phase, torii, hairline settings list
   ImageView hero=assetImg("kitsune-hero.png");hero.setContentDescription("Kitsune line fox");LinearLayout.LayoutParams hl=new LinearLayout.LayoutParams(-1,dp(265));hl.setMargins(dp(8),dp(2),dp(8),0);hero.setLayoutParams(hl);content.addView(hero);
   LinearLayout stRow=new LinearLayout(this);stRow.setPadding(dp(20),dp(16),dp(20),0);stRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -248,6 +250,67 @@ public class MainActivity extends Activity{
   content.addView(listRow("◉","Biometric Lock","Fingerprint · Face",null,"biometric_lock",false));
   content.addView(listRow("☁","Backup & Restore","Migration + settings","Misc",null,true));
   content.addView(listRow("ⓘ","About SleekGisk","v"+versionName()+" · Concept 03","Misc",null,true));
+ }
+
+ LinearLayout statCell(String label,String val,String dest){LinearLayout c=new LinearLayout(this);c.setOrientation(1);c.setPadding(dp(14),dp(10),dp(14),dp(10));c.setBackground(cardBg(18));c.addView(tv(label,11,MUT,false));c.addView(tv(val,17,TXT,true));if(dest!=null){c.setClickable(true);c.setOnClickListener(v->show(dest));}return c;}
+ void homeKyubi(){
+  ImageView hero=assetImg("kyubi-hero.png");hero.setScaleType(ImageView.ScaleType.CENTER_CROP);hero.setContentDescription("Nine-tail fox, torii gate, full moon");
+  LinearLayout.LayoutParams hl=new LinearLayout.LayoutParams(-1,dp(430));content.addView(hero,hl);
+  LinearLayout c=card();LinearLayout r=new LinearLayout(this);r.setGravity(Gravity.CENTER_VERTICAL);
+  r.addView(assetImg("kyubi-logo.png"),new LinearLayout.LayoutParams(dp(52),dp(52)));
+  LinearLayout tx=new LinearLayout(this);tx.setOrientation(1);tx.setPadding(dp(12),0,0,0);
+  homeStatus=tv(Boolean.TRUE.equals(rootGranted)?"Root granted":Boolean.FALSE.equals(rootGranted)?"Root not granted":"Checking root…",21,TXT,true);tx.addView(homeStatus);
+  homeInfo=tv("Magisk  •  Verified  •  "+Build.MODEL,12,MUT,false);tx.addView(homeInfo);r.addView(tx,new LinearLayout.LayoutParams(0,-2,1));
+  r.addView(chip(Boolean.TRUE.equals(rootGranted)?"● Active":"▲ Checking",Boolean.TRUE.equals(rootGranted)?SUCCESS:WARNING));c.addView(r);
+  Button manage=btn("Manage Root  →",true);manage.setOnClickListener(v->show("Superuser"));c.addView(manage);content.addView(c);
+  LinearLayout stats=new LinearLayout(this);stats.setPadding(dp(16),dp(2),dp(16),dp(2));
+  LinearLayout a=statCell("▤ Modules","Open","Modules");stats.addView(a,new LinearLayout.LayoutParams(0,-2,1));
+  LinearLayout b=statCell("◎ Superuser","Open","Superuser");LinearLayout.LayoutParams bl=new LinearLayout.LayoutParams(0,-2,1);bl.setMargins(dp(8),0,dp(8),0);stats.addView(b,bl);
+  stats.addView(statCell("◷ Terminal","Shell","Terminal"),new LinearLayout.LayoutParams(0,-2,1));content.addView(stats);
+  LinearLayout mh=new LinearLayout(this);mh.setPadding(dp(20),dp(16),dp(20),dp(2));mh.addView(tv("Modules",17,TXT,true),new LinearLayout.LayoutParams(0,-2,1));
+  TextView see=tv("See all",12,PINK,false);see.setClickable(true);see.setOnClickListener(v->show("Modules"));mh.addView(see);content.addView(mh);
+  content.addView(listRow("▤","Modules","Install / enable / disable","Modules",null,true));
+  content.addView(listRow("⛨","Root Access","Manage permissions",null,"auto_su",true));
+  content.addView(listRow("◐","Dev made presets","Kyubi Shrine · tap to change","Settings",null,true));
+  content.addView(listRow("☁","Backup & Restore","Migration + settings","Misc",null,true));
+  content.addView(listRow("ⓘ","About SleekGisk","v"+versionName()+" · Kyubi Shrine","Misc",null,true));
+ }
+ void homeMischief(){
+  LinearLayout head=new LinearLayout(this);head.setOrientation(1);head.setPadding(dp(20),dp(18),dp(20),dp(4));
+  head.addView(tv("Hey, trickster ✦",30,TXT,true));
+  homeStatus=tv(Boolean.TRUE.equals(rootGranted)?"Root is feeling playful today":Boolean.FALSE.equals(rootGranted)?"Root not granted — grant SleekGisk in Magisk":"Checking root…",14,MUT,false);head.addView(homeStatus);
+  homeInfo=tv(Build.MODEL+"  •  Mischief Fox",12,MUT,false);head.addView(homeInfo);content.addView(head);
+  LinearLayout mood=card();LinearLayout mr=new LinearLayout(this);mr.addView(tv("Fox Mood",17,TXT,true),new LinearLayout.LayoutParams(0,-2,1));
+  TextView sh=tv("Shuffle",13,TEAL,false);sh.setClickable(true);sh.setOnClickListener(v->{p.edit().putInt("fox_mood",(p.getInt("fox_mood",0)+1)%5).apply();show("Home");});mr.addView(sh);mood.addView(mr);
+  mood.addView(tv("Tap to change vibe",12,MUT,false));
+  String[] moods={"Sly","Sleepy","Excited","Angry","Love"};String[] files={"mood-sly.png","mood-sleepy.png","mood-excited.png","mood-angry.png","mood-love.png"};
+  LinearLayout row=new LinearLayout(this);row.setPadding(0,dp(10),0,0);
+  for(int i=0;i<5;i++){final int idx=i;LinearLayout col=new LinearLayout(this);col.setOrientation(1);col.setGravity(Gravity.CENTER_HORIZONTAL);
+   ImageView im=assetImg(files[i]);im.setContentDescription(moods[i]+" fox mood");
+   if(p.getInt("fox_mood",0)==i){GradientDrawable ring=new GradientDrawable();ring.setShape(GradientDrawable.OVAL);ring.setStroke(dp(2),PINK);im.setBackground(ring);im.setPadding(dp(3),dp(3),dp(3),dp(3));}
+   col.addView(im,new LinearLayout.LayoutParams(dp(56),dp(56)));
+   TextView lb=tv(moods[i],11,p.getInt("fox_mood",0)==i?TXT:MUT,false);lb.setGravity(Gravity.CENTER);col.addView(lb);
+   col.setClickable(true);col.setOnClickListener(v->{p.edit().putInt("fox_mood",idx).apply();show("Home");});
+   row.addView(col,new LinearLayout.LayoutParams(0,-2,1));}
+  mood.addView(row);content.addView(mood);
+  LinearLayout th=new LinearLayout(this);th.setPadding(dp(20),dp(14),dp(20),dp(2));th.addView(tv("Foxfire Toggles",17,TXT,true),new LinearLayout.LayoutParams(0,-2,1));th.addView(chip("ON",TEAL));content.addView(th);
+  content.addView(listRow("🔥","Pink Foxfire","Soft & warm · auto-su",null,"auto_su",true));
+  content.addView(listRow("🔥","Teal Foxfire","Cool & chill · roast repeat su",null,"su_roast",true));
+  LinearLayout sh2=new LinearLayout(this);sh2.setPadding(dp(20),dp(16),dp(20),dp(6));sh2.addView(tv("Seasonal Tails",17,TXT,true),new LinearLayout.LayoutParams(0,-2,1));
+  TextView cu=tv("Customize",12,PINK,false);cu.setClickable(true);cu.setOnClickListener(v->show("Settings"));sh2.addView(cu);content.addView(sh2);
+  String[] tails={"Spring","Summer","Winter"};String[] tfiles={"tail-spring.png","tail-summer.png","tail-winter.png"};
+  LinearLayout trow=new LinearLayout(this);trow.setPadding(dp(16),0,dp(16),0);
+  for(int i=0;i<3;i++){LinearLayout col=new LinearLayout(this);col.setOrientation(1);
+   ImageView im=assetImg(tfiles[i]);im.setScaleType(ImageView.ScaleType.CENTER_CROP);im.setContentDescription(tails[i]+" tail");
+   col.addView(im,new LinearLayout.LayoutParams(-1,dp(84)));col.addView(tv(tails[i],12,TXT,false));
+   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);if(i>0)lp.setMargins(dp(8),0,0,0);trow.addView(col,lp);}
+  content.addView(trow);
+  LinearLayout uh=new LinearLayout(this);uh.setPadding(dp(20),dp(16),dp(20),dp(2));uh.addView(tv("Superuser",17,TXT,true),new LinearLayout.LayoutParams(0,-2,1));
+  TextView va=tv("View all",12,PINK,false);va.setClickable(true);va.setOnClickListener(v->show("Superuser"));uh.addView(va);content.addView(uh);
+  content.addView(listRow("◎","Superuser","Apps allowed / denied","Superuser",null,true));
+  content.addView(listRow("▤","Modules","Install / enable / disable","Modules",null,true));
+  LinearLayout roast=card();roast.addView(tv("🦊  Roast: Nice try. Already-allowed apps asking again get roasted.",13,TXT,false));
+  Button pv=btn("Preview a roast",false);pv.setOnClickListener(v->toast(roastLine("System UI",2,(int)(System.currentTimeMillis()%97))));roast.addView(pv);content.addView(roast);
  }
  void modules(){LinearLayout top=card();top.addView(tv("Modules",20,TXT,true));top.addView(tv("/data/adb/modules — changes apply after reboot.",13,MUT,false));top.addView(stepper(new String[]{"Pick ZIP","Verify","Install","Reboot"},0));top.addView(tv("Risk meter: Low = plain module · Medium = action.sh or WebUI · High = both, or pending removal.",12,MUT,false));
   Button inst=gateP(btn("Install module ZIP",true));inst.setOnClickListener(v->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("*/*");i.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"application/zip","application/octet-stream"});i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,42);});top.addView(inst);
@@ -309,7 +372,7 @@ public class MainActivity extends Activity{
   return c;}
 
  LinearLayout parityCard(){LinearLayout c=card();c.addView(tv("Parity — Magisk + forks, honest",18,TXT,true));
-  c.addView(tv("✓ Real here: modules install/enable/disable/remove/action, WebUI detect, root shell terminal, su popup+log, read-only policies, denylist status/count (migration), logs, reboot grid, device/root-method detect + compat grey, bundled repo catalog Chinese→English, 11 themes, Monet, fades, banners, migration preflight/backup/verify.\n✓ In SleekGisk fork (unflashed): daemon, boot/init_boot patch, upstream superuser/modules.\n✗ Not yet real: SuList (Delta), App Profile (KernelSU), KPM (APatch), OTA boot streaming, timed-grant UI, live repo fetch (companion no-INTERNET by design), full TTY/ANSI terminal (companion = 1-command shell), policy editing (official/fork owns it).\nBy design, never: root-hiding, DenyList/HMA configuring, integrity/keybox bypass.",13,MUT,false));return c;}
+  c.addView(tv("✓ Real here: modules install/enable/disable/remove/action, WebUI detect, root shell terminal, su popup+log, read-only policies, denylist status/count (migration), logs, reboot grid, device/root-method detect + compat grey, bundled repo catalog Chinese→English, 3 dev made presets + simple themes, Monet, fades, banners, migration preflight/backup/verify.\n✓ In SleekGisk fork (unflashed): daemon, boot/init_boot patch, upstream superuser/modules.\n✗ Not yet real: SuList (Delta), App Profile (KernelSU), KPM (APatch), OTA boot streaming, timed-grant UI, live repo fetch (companion no-INTERNET by design), full TTY/ANSI terminal (companion = 1-command shell), policy editing (official/fork owns it).\nBy design, never: root-hiding, DenyList/HMA configuring, integrity/keybox bypass.",13,MUT,false));return c;}
  void device(){LinearLayout c=card();c.addView(tv("Misc — device & root combos",20,TXT,true));
   String model=Build.MODEL,dev=Build.DEVICE,brand=Build.BRAND,rel=Build.VERSION.RELEASE;int api=Build.VERSION.SDK_INT;
   String kernel=System.getProperty("os.version","?");String arch=Build.SUPPORTED_ABIS.length>0?Build.SUPPORTED_ABIS[0]:"?";
@@ -533,9 +596,15 @@ public class MainActivity extends Activity{
   mod.addView(descToggle("Show risk meter","Low plain · Medium action/WebUI · High both or pending removal.","show_risk",true));
   mod.addView(descToggle("Reboot reminder","Remind after enable/disable that changes apply on reboot.","reboot_reminder",true));
   // Appearance
-  LinearLayout ap=settingCard("Appearance","Modern Minimal Kitsune (Concept 03) is the default; AMOLED true black.");
+  LinearLayout ap=settingCard("Appearance","Dev made presets are full layouts. Simple themes only recolor.");
+  ap.addView(tv("Dev made presets",16,TXT,true));
+  ap.addView(tv("Full hand-made layouts — hero, cards, rows and mood all change.",12,MUT,false));
+  for(int i=0;i<PRESETS.length;i++){final int idx=i;
+   int[][] pc={{0xFFA78BFA,0xFF7C6CF0},{0xFFFF4FD8,0xFF7C3AED},{0xFFFF5C8A,0xFF00E5CC}};
+   ap.addView(previewRow(PRESETS[i]+" — "+PRESET_SUB[i],preset()==i,pc[i],()->{p.edit().putInt("dev_preset",idx).apply();applyTheme();build();show("Settings");}));}
   choiceRow(ap,"Display mode",new String[]{"AMOLED","Dark","Light"},p.getInt("display_mode",0),i->{p.edit().putInt("display_mode",i).apply();applyTheme();rebuildPreservingScroll("Settings");});
-  ap.addView(tv("Theme",15,TXT,true));
+  ap.addView(tv("Simple themes",16,TXT,true));
+  ap.addView(tv("Recolor only — layout stays on your dev made preset.",12,MUT,false));
   for(int i=0;i<THEMES.length;i++){final int idx=i;
    int[] cols=i==MONET_THEME&&monetCols!=null?monetCols:new int[]{Color.parseColor(THEMES[i][3]),Color.parseColor(THEMES[i][4])};
    ap.addView(previewRow(THEMES[i][0],p.getInt("theme",0)==i,cols,()->{p.edit().putInt("theme",idx).apply();applyTheme();rebuildPreservingScroll("Settings");}));}
@@ -564,7 +633,7 @@ public class MainActivity extends Activity{
   bk.addView(tv("Channel is a preference for Hub/manual installs; SleekGisk itself never phones home.",12,MUT,false));
   Button exp=btn("Export settings JSON",true);exp.setOnClickListener(v->{Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.setType("application/json");i.putExtra(Intent.EXTRA_TITLE,"sleekgisk-config.json");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,43);});bk.addView(exp);
   Button imp=btn("Import settings JSON",false);imp.setOnClickListener(v->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("*/*");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,44);});bk.addView(imp);
-  Button reset=btn("Reset settings to defaults",false);reset.setOnClickListener(v->confirm("Reset settings?","Theme/behavior return to Sleek defaults. Modules, Magisk policies and timeline are untouched.",()->{SharedPreferences.Editor e=p.edit();for(String k:new String[]{"theme","fade","banner","density","font_scale","large_text","display_mode","start_tab","module_sort","su_timeout","su_default","log_level","update_channel"})e.remove(k);e.apply();applyTheme();rebuildPreservingScroll("Settings");}));bk.addView(reset);
+  Button reset=btn("Reset settings to defaults",false);reset.setOnClickListener(v->confirm("Reset settings?","Theme/behavior return to Sleek defaults. Modules, Magisk policies and timeline are untouched.",()->{SharedPreferences.Editor e=p.edit();for(String k:new String[]{"dev_preset","theme","fade","banner","density","font_scale","large_text","display_mode","start_tab","module_sort","su_timeout","su_default","log_level","update_channel"})e.remove(k);e.apply();applyTheme();rebuildPreservingScroll("Settings");}));bk.addView(reset);
  }
  String exportConfig(){try{org.json.JSONObject o=new org.json.JSONObject();for(Map.Entry<String,?> e:p.getAll().entrySet()){if(e.getKey().startsWith("ui_"))continue;o.put(e.getKey(),e.getValue());}return o.toString(2);}catch(Exception e){return "{}";}}
  void importConfig(String json){try{org.json.JSONObject o=new org.json.JSONObject(json);SharedPreferences.Editor e=p.edit();java.util.Iterator<String> it=o.keys();

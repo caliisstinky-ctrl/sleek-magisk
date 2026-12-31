@@ -1,5 +1,19 @@
 # SleekGisk release notes
 
+## v0.6.0 — Dev made presets, Simple themes, no bottom tabs (Dec 31, 2026)
+- All 3 kitsune concepts are now full "Dev made presets" in
+  Settings > Appearance: Modern Minimal Kitsune (default), Kyubi Shrine
+  (nine-tail/torii/moon hero, glass root card, Manage Root, stat cells),
+  and Mischief Fox (Hey trickster, Fox Mood masks with Shuffle,
+  Pink/Teal Foxfire toggles, Seasonal Tails, roast card). Each is a
+  distinct layout, not a recolor.
+- Recolor-only themes moved under their own "Simple themes" heading;
+  they recolor whichever dev made preset is active.
+- Bottom tabs removed. Navigation is home rows + top bar (search,
+  settings), with a Home back row on other screens and system Back.
+- Same package/signer, installs-over v0.5.9, settings kept, no INTERNET.
+  Nothing flashed; on-device verdict pending.
+
 ## v0.5.9 — Concept 03 exact artwork (Dec 31, 2026)
 - Home now uses the exact Concept 03 Modern Minimal Kitsune artwork
   (line fox + kanji + KITSUNE hero, fox logo) instead of hand-drawn
