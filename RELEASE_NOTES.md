@@ -1,5 +1,19 @@
 # SleekGisk release notes
 
+## v0.6.1 — Top search / menu fixed, no submenu cluster (Dec 31, 2026)
+- Top search now opens a real Search screen (presets, simple themes,
+  modules, superuser, terminal, repos, backup, device, about, settings)
+  and jumps straight to the exact screen. It no longer dumps you in Repos.
+- Top ⋯ now opens a specific menu (Dev made presets, Simple themes,
+  Modules, Superuser, Terminal, Module repos, Backup & Restore,
+  Device & root combos, About, All settings) instead of generic Settings.
+- Cluster split: Foxfire Theme / Dev made presets / Customize go to a
+  dedicated Presets screen; Backup & Restore is its own screen
+  (migration + export/import); About is its own screen (version +
+  parity); Device & root combos no longer carries migration/parity cards.
+- Same package/signer, installs-over v0.6.0, settings kept, no INTERNET.
+  Nothing flashed; on-device verdict pending.
+
 ## v0.6.0 — Dev made presets, Simple themes, no bottom tabs (Dec 31, 2026)
 - All 3 kitsune concepts are now full "Dev made presets" in
   Settings > Appearance: Modern Minimal Kitsune (default), Kyubi Shrine
