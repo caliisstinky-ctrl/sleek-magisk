@@ -1,4 +1,4 @@
-# SleekGisk v0.5.0 (formerly Sleek Magisk; package com.sleekmagisk.app unchanged, installs-over)
+# SleekGisk v0.5.1 (formerly Sleek Magisk; package com.sleekmagisk.app unchanged, installs-over)
 Original companion redesign inspired by Magisk (topjohnwu, GPL-3.0, github.com/topjohnwu/Magisk). No Magisk code/assets copied; not a replacement for official Magisk (patching/policy/core settings stay there).
 Phantom Violet AMOLED. Home root/Magisk detect, reboot options; Modules list/enable/disable/remove-flag/install ZIP via `magisk --install-module`; Superuser log view + honest policy note; Settings themes + confirm toggle.
 No hide-root/DenyList/integrity/HMA/keybox bypass.
@@ -38,3 +38,14 @@ Settings split into Appearance / Behavior / Fade & palette cards (no mega-card).
 Rename to SleekGisk (label/header/su popup; package+signer unchanged so installs-over v0.4.2, settings kept). Poppins Regular default everywhere (bundled, OFL in assets/). Clean Sleek theme tokens (#000/#120A24, pink #FF6BCE→violet #A86BFF). Bug fix: no su spawned on launch (tap Check root). Misc stays last tab; su popup centered floating card.
 Migration Magisk→SleekGisk (Home+Misc card): preflight (root, daemon, battery, slot/device/fingerprint, modules/policies/settings/denylist counts, rollback boot/init_boot image in Download, backup presence), Backup handoff to Download/sleekgisk-backup (magisk.db, policies.txt, settings.txt, denylist.txt, modules.txt+props, fingerprint/version), guided one-session app-only swap (never Magisk Uninstall/Restore Images, never auto-reboot), Verify handoff counts before/after. Honest: no migration is 100% guaranteed; official app UI prefs don't carry; unreadable rows show as count gaps. Nothing flashed.
 Parity card in Misc + PARITY.md: honest not-yet-real list (SuList, App Profile, KPM, OTA streaming, timed grants, live repos, full TTY, policy editing). No root-hiding/integrity/keybox/HMA configuring.
+
+## v0.5.1 plain-language handoff (Dec 30 2026)
+Migration instructions rewritten plain and simple, in app and in MIGRATION.md:
+4 numbered steps (1 Run checks, 2 Save backup, 3 Swap the app, 4 Check my
+stuff carried over), one action per step, warnings only where they matter
+(never Magisk Uninstall/Restore Images, never reboot mid-swap), rollback
+spelled out (reinstall official app, or flash rollback boot/init_boot image).
+Step buttons now appear in order; check results end with a plain verdict
+("Checks pass. Go to Step 2/3" or "Fix every ✗ / ⚠ above before Step 3").
+Same package/signer, installs-over v0.5.0, settings kept, no INTERNET.
+Nothing flashed; on-device verdict pending.
