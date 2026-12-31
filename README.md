@@ -1,4 +1,4 @@
-# SleekGisk v0.5.1 (formerly Sleek Magisk; package com.sleekmagisk.app unchanged, installs-over)
+# SleekGisk v0.5.2 (formerly Sleek Magisk; package com.sleekmagisk.app unchanged, installs-over)
 Original companion redesign inspired by Magisk (topjohnwu, GPL-3.0, github.com/topjohnwu/Magisk). No Magisk code/assets copied; not a replacement for official Magisk (patching/policy/core settings stay there).
 Phantom Violet AMOLED. Home root/Magisk detect, reboot options; Modules list/enable/disable/remove-flag/install ZIP via `magisk --install-module`; Superuser log view + honest policy note; Settings themes + confirm toggle.
 No hide-root/DenyList/integrity/HMA/keybox bypass.
@@ -49,3 +49,16 @@ Step buttons now appear in order; check results end with a plain verdict
 ("Checks pass. Go to Step 2/3" or "Fix every ✗ / ⚠ above before Step 3").
 Same package/signer, installs-over v0.5.0, settings kept, no INTERNET.
 Nothing flashed; on-device verdict pending.
+
+## v0.5.2 color engine (Dec 30, 2026)
+Fade + Monet fixed for real: theme/fade/Monet now recolor buttons, nav,
+cards, banner and su popup (before, fade only painted a 3dp strip and Monet
+only touched 3 colors). Monet reads wallpaper colors first (system dynamic
+fallback), shows the wallpaper hex in Settings. 11 redo themes (Sleek,
+Phantom Violet, Cyber Mask, Mono AMOLED, Monet, Ultraviolet, Ember, Sakura
+Night, Aurora, Glacier, Nebula), 8 color fades (Theme/Sleek/Phantom/Sunset/
+Ocean/Aurora/Mono/Monet) with gradient previews, 6 animated banners
+(Aurora/Sakura/Starfield/Waves/Grid/Minimal). Unnecessary text cut (palette
+labels/source lines, long notes). Header version now reads the real version.
+Poppins Regular default, clean Sleek theme. Same package/signer,
+installs-over v0.5.1, no INTERNET/permissions. Nothing flashed.

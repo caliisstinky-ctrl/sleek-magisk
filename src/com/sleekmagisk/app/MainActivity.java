@@ -15,41 +15,56 @@ public class MainActivity extends Activity{
  static java.util.List<String> moduleBlocks(String o){java.util.List<String>out=new java.util.ArrayList<>();if(o==null||!o.contains("==="))return out;for(String block:o.split("===")){if(block.trim().isEmpty())continue;String[]lines=block.trim().split("\n");String id=lines[0].trim();if(!id.matches("[A-Za-z0-9._-]+"))continue;boolean hasProp=false;for(String l:lines)if(l.startsWith("name=")||l.startsWith("version=")||l.startsWith("state="))hasProp=true;if(hasProp)out.add(block);}return out;}
  static String compatWhy(boolean okApi,boolean okBrand,boolean okArch,boolean okRoot){if(okApi&&okBrand&&okArch&&okRoot)return "Compatible with this phone (local check)";StringBuilder b=new StringBuilder("Incompatible:");if(!okApi)b.append(" Android API too low.");if(!okBrand)b.append(" wrong brand/ROM.");if(!okArch)b.append(" wrong arch.");if(!okRoot)b.append(" root method mismatch.");return b.toString();}
  static boolean repoMatches(String query,String... fields){if(query==null||query.trim().isEmpty())return true;String q=query.trim().toLowerCase();for(String f:fields)if(f!=null&&f.toLowerCase().contains(q))return true;return false;}
- // Magisk mask palette (teal/yellow/orange/blue/pink) blended into Phantom Violet; original implementation
- int[] MAGISK={0xFF0FA3A3,0xFF42A5F5,0xFF8B5CF6,0xFFEC407A,0xFFFF7043,0xFFFFC107};
- int[] KSU={0xFF111111,0xFF3A3A3A,0xFFF5F5F5,0xFF9E9E9E};
- int[] APATCH={0xFF2E7D32,0xFF66BB6A,0xFFA5D6A7,0xFF1B5E20};
- int[] PHANTOM={0xFF8B5CF6,0xFF6D28D9,0xFFEC4899,0xFF312E81};
- int[] palette=MAGISK;String paletteSrc="Magisk mask palette";ValueAnimator fadeAnim;FadeView fadeView;
- int[] activePalette(){int m=Math.max(0,Math.min(3,p.getInt("palette",0)));return m==1?PHANTOM:m==2?KSU:m==3?APATCH:palette;}
- // Extract dominant saturated colors from installed Magisk icon; fallback to mask palette
- int[] extractIconColors(){try{android.graphics.drawable.Drawable d=getPackageManager().getApplicationIcon("com.topjohnwu.magisk");
-  Bitmap bm=Bitmap.createBitmap(64,64,Bitmap.Config.ARGB_8888);Canvas cv=new Canvas(bm);d.setBounds(0,0,64,64);d.draw(cv);
-  java.util.Map<Integer,Integer>cnt=new java.util.HashMap<>();
-  for(int y=0;y<64;y+=2)for(int x=0;x<64;x+=2){int c=bm.getPixel(x,y);if(Color.alpha(c)<200)continue;
-   float[]hsv=new float[3];Color.colorToHSV(c,hsv);if(hsv[1]<0.35f||hsv[2]<0.25f)continue;
-   int q=Color.rgb(Color.red(c)&0xE0,Color.green(c)&0xE0,Color.blue(c)&0xE0);cnt.put(q,cnt.getOrDefault(q,0)+1);}
-  java.util.List<java.util.Map.Entry<Integer,Integer>>l=new java.util.ArrayList<>(cnt.entrySet());
-  l.sort((a,b)->b.getValue()-a.getValue());java.util.List<Integer>out=new java.util.ArrayList<>();
-  for(java.util.Map.Entry<Integer,Integer>e:l){boolean near=false;for(int o:out){if(Math.abs(Color.red(o)-Color.red(e.getKey()))+Math.abs(Color.green(o)-Color.green(e.getKey()))+Math.abs(Color.blue(o)-Color.blue(e.getKey()))<90)near=true;}
-   if(!near)out.add(e.getKey());if(out.size()>=6)break;}
-  if(out.size()>=3){paletteSrc="Extracted from installed Magisk icon";int[]r=new int[out.size()];for(int i=0;i<r.length;i++)r[i]=out.get(i);return r;}
- }catch(Exception ignored){}paletteSrc="Magisk mask palette (Magisk app not found)";return MAGISK;}
+ // Color engine: theme + fade + Monet all feed every surface (buttons, nav, cards, banner, su popup)
+ int ACC2=0xFFA86BFF;ValueAnimator fadeAnim;FadeView fadeView;int[] monetCols=null;int monetPrimary=0;
+ static int blend(int a,int b,float t){t=Math.max(0,Math.min(1,t));int r=Math.round(((a>>16)&255)*(1-t)+((b>>16)&255)*t),g=Math.round(((a>>8)&255)*(1-t)+((b>>8)&255)*t),bl=Math.round((a&255)*(1-t)+(b&255)*t);return 0xFF000000|(r<<16)|(g<<8)|bl;}
+ static int alpha(int c,int a){return (a<<24)|(c&0xFFFFFF);}
+ static int[] fadeSet(int mode,int acc,int acc2,int[] monet){
+  switch(mode){
+   case 1:return new int[]{0xFFFF6BCE,0xFFA86BFF,0xFFE8B7FF};
+   case 2:return new int[]{0xFF8B5CF6,0xFFEC4899,0xFF312E81};
+   case 3:return new int[]{0xFFFFC107,0xFFFF7043,0xFFEC407A};
+   case 4:return new int[]{0xFF22D3EE,0xFF3B82F6,0xFF8B5CF6};
+   case 5:return new int[]{0xFF34D399,0xFF22D3EE,0xFFA78BFA};
+   case 6:return new int[]{0xFFF5F0FF,0xFF9E9E9E,0xFF3A3A3A};
+   case 7:return monet!=null&&monet.length>=2?monet:new int[]{acc,acc2,blend(acc,acc2,0.5f)};
+   default:return new int[]{acc,acc2,blend(acc,0xFFFFFFFF,0.35f)};}}
+ int fadeMode(){return Math.max(0,Math.min(7,p.getInt("fade",0)));}
+ int[] activeFade(){return fadeSet(fadeMode(),ACC,ACC2,monetCols);}
+ int[] loadMonet(){ // wallpaper first, system dynamic fallback
+  try{android.app.WallpaperManager wm=(android.app.WallpaperManager)getSystemService(WALLPAPER_SERVICE);
+   android.app.WallpaperColors wc=wm==null?null:wm.getWallpaperColors(android.app.WallpaperManager.FLAG_SYSTEM);
+   if(wc!=null){int pr=wc.getPrimaryColor().toArgb();monetPrimary=pr;
+    int sec=wc.getSecondaryColor()!=null?wc.getSecondaryColor().toArgb():blend(pr,0xFFFFFFFF,0.35f);
+    int ter=wc.getTertiaryColor()!=null?wc.getTertiaryColor().toArgb():blend(pr,0xFF000000,0.25f);
+    // lift very dark wallpaper colors so accents stay visible on black
+    return new int[]{blend(pr,0xFFFFFFFF,0.25f),blend(sec,0xFFFFFFFF,0.2f),blend(ter,0xFFFFFFFF,0.3f)};}
+  }catch(Exception ignored){}
+  if(Build.VERSION.SDK_INT>=31){try{int a=getColor(android.R.color.system_accent1_200),b=getColor(android.R.color.system_accent2_200),c=getColor(android.R.color.system_accent3_200);monetPrimary=a;return new int[]{a,b,c};}catch(Exception ignored){}}
+  return null;}
  class FadeView extends View{float phase=0;FadeView(Context c){super(c);}
   protected void onMeasure(int w,int h){int desiredH=dp(132);int mh=MeasureSpec.getMode(h)==MeasureSpec.EXACTLY?MeasureSpec.getSize(h):Math.min(desiredH,MeasureSpec.getMode(h)==MeasureSpec.AT_MOST?MeasureSpec.getSize(h):desiredH);setMeasuredDimension(MeasureSpec.getMode(w)==MeasureSpec.UNSPECIFIED?dp(360):MeasureSpec.getSize(w),mh);}
-  protected void onDraw(Canvas cv){super.onDraw(cv);int[]pal=activePalette();int n=pal.length;
+  protected void onDraw(Canvas cv){super.onDraw(cv);int[]pal=activeFade();int W=getWidth(),H=getHeight();if(W<=0||H<=0)return;
    Paint pt=new Paint(Paint.ANTI_ALIAS_FLAG);
-   pt.setShader(new LinearGradient(0,0,getWidth(),getHeight(),new int[]{BG,CARD,BG},null,Shader.TileMode.CLAMP));
-   cv.drawRect(0,0,getWidth(),getHeight(),pt);
-   // thin animated mask-fade accent strip (top) + hairline (bottom)
-   int[]cols=new int[n+1];for(int i=0;i<=n;i++)cols[i]=pal[(i+(int)(phase*n))%n];
-   float shift=(phase*n)%1f;Paint strip=new Paint(Paint.ANTI_ALIAS_FLAG);
-   strip.setShader(new LinearGradient(-getWidth()*shift,0,getWidth()*(1-shift),0,cols,null,Shader.TileMode.CLAMP));
-   cv.drawRect(0,0,getWidth(),dp(3),strip);
-   Paint glow=new Paint(Paint.ANTI_ALIAS_FLAG);glow.setShader(new RadialGradient(getWidth()*0.88f,0,dp(150),new int[]{(ACC&0x00FFFFFF)|0x38000000,0x00000000},null,Shader.TileMode.CLAMP));
-   cv.drawRect(0,0,getWidth(),getHeight(),glow);
-   if(p.getInt("theme",0)==0){Paint petal=new Paint(Paint.ANTI_ALIAS_FLAG);for(int i=0;i<14;i++){float px=(i*73+((phase*40+i*17)%60))%Math.max(1,getWidth());float py=(i*37)%Math.max(1,getHeight());petal.setColor(i%2==0?0x55FF6BCE:0x44E8B7FF);cv.save();cv.rotate(i*24,px,py);cv.drawOval(px,py,px+dp(9),py+dp(5),petal);cv.restore();}}
-   Paint line=new Paint();line.setColor(0x338B5CF6);cv.drawRect(dp(18),getHeight()-dp(1),getWidth()-dp(18),getHeight(),line);}}
+   pt.setShader(new LinearGradient(0,0,W,H,new int[]{BG,blend(CARD,pal[0],0.18f),BG},null,Shader.TileMode.CLAMP));
+   cv.drawRect(0,0,W,H,pt);
+   int banner=Math.max(0,Math.min(5,p.getInt("banner",0)));
+   // drifting aurora orbs (all banners except Minimal)
+   if(banner!=5){for(int i=0;i<3;i++){int col=pal[i%pal.length];float cx=W*(0.18f+0.34f*i)+ (float)Math.sin((phase+i*0.33)*6.283)*dp(26);float cy=H*(i%2==0?0.05f:0.95f)+(float)Math.cos((phase+i*0.27)*6.283)*dp(14);
+    Paint orb=new Paint(Paint.ANTI_ALIAS_FLAG);orb.setShader(new RadialGradient(cx,cy,dp(120),new int[]{alpha(col,0x55),0x00000000},null,Shader.TileMode.CLAMP));cv.drawRect(0,0,W,H,orb);}}
+   if(banner==1){Paint petal=new Paint(Paint.ANTI_ALIAS_FLAG);for(int i=0;i<16;i++){float px=(i*67+phase*W*0.6f)%W;float py=(i*41+phase*H*1.4f)%H;petal.setColor(alpha(pal[i%pal.length],0x66));cv.save();cv.rotate(i*24+phase*180,px,py);cv.drawOval(px,py,px+dp(9),py+dp(5),petal);cv.restore();}}
+   else if(banner==2){Paint star=new Paint(Paint.ANTI_ALIAS_FLAG);for(int i=0;i<42;i++){float px=(i*89)%W;float py=(i*53)%H;float tw=0.35f+0.65f*(float)Math.abs(Math.sin((phase+i*0.13)*6.283));star.setColor(alpha(i%3==0?pal[0]:0xFFF5F0FF,(int)(0xCC*tw)));cv.drawCircle(px,py,i%5==0?dp(2):dp(1),star);}}
+   else if(banner==3){Paint wave=new Paint(Paint.ANTI_ALIAS_FLAG);wave.setStyle(Paint.Style.STROKE);wave.setStrokeWidth(dp(2));
+    for(int k=0;k<3;k++){wave.setColor(alpha(pal[k%pal.length],0x88-k*0x22));Path path=new Path();for(int x=0;x<=W;x+=dp(8)){float y=H*0.72f+k*dp(10)+(float)Math.sin(x*0.02+phase*6.283+k)*dp(7);if(x==0)path.moveTo(x,y);else path.lineTo(x,y);}cv.drawPath(path,wave);}}
+   else if(banner==4){Paint grid=new Paint();grid.setColor(alpha(pal[0],0x2A));grid.setStrokeWidth(1);
+    for(int x=0;x<W;x+=dp(24))cv.drawLine(x,0,x,H,grid);for(int y=0;y<H;y+=dp(24))cv.drawLine(0,y,W,y,grid);
+    Paint scan=new Paint(Paint.ANTI_ALIAS_FLAG);float sx=(phase*1.4f%1.2f-0.1f)*W;scan.setShader(new LinearGradient(sx-dp(40),0,sx+dp(40),0,new int[]{0x00000000,alpha(pal[0],0x44),0x00000000},null,Shader.TileMode.CLAMP));cv.drawRect(0,0,W,H,scan);}
+   // animated fade strip, seamless loop
+   int n=pal.length;int[]cols=new int[n*2+1];for(int i=0;i<cols.length;i++)cols[i]=pal[i%n];
+   Paint strip=new Paint(Paint.ANTI_ALIAS_FLAG);float off=-(phase%1f)*W;
+   strip.setShader(new LinearGradient(off,0,off+W*2,0,cols,null,Shader.TileMode.CLAMP));
+   cv.drawRect(0,0,W,dp(3),strip);
+   Paint line=new Paint();line.setColor(alpha(pal[0],0x55));cv.drawRect(dp(18),H-dp(1),W-dp(18),H,line);}}
  void startFade(){stopFade();if(fadeView==null||!p.getBoolean("fancy_fade",true))return;
   fadeAnim=ValueAnimator.ofFloat(0f,1f);fadeAnim.setDuration(9000);fadeAnim.setRepeatCount(ValueAnimator.INFINITE);
   fadeAnim.setInterpolator(new android.view.animation.LinearInterpolator());
@@ -60,23 +75,31 @@ public class MainActivity extends Activity{
  protected void onPause(){stopFade();super.onPause();}
  protected void onResume(){super.onResume();startFade();}
  static boolean autoChecked=false;
- GradientDrawable gradBg(int r){GradientDrawable g=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,p.getInt("theme",0)==0?new int[]{0xFFFF6BCE,0xFFA86BFF}:new int[]{ACC,0xFF6D28D9});g.setCornerRadius(dp(r));g.setStroke(dp(1),0x55FFFFFF);return g;}
+ GradientDrawable gradBg(int r){int[]f=activeFade();GradientDrawable g=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,new int[]{f[0],f[1]});g.setCornerRadius(dp(r));g.setStroke(dp(1),0x55FFFFFF);return g;}
+ // name, bg, card, accent, accent2, muted
  String[][] THEMES={
-  {"Sleek 🦊","#000000","#120A24","#FF6BCE","#E8B7FF"},
-  {"Phantom Violet","#000000","#120A24","#8B5CF6","#B8A8D8"},
-  {"Magisk Mask Fade","#000000","#0B1220","#0FA3A3","#A8C8D8"},
-  {"AMOLED Pure","#000000","#0A0A0A","#F5F0FF","#9E9E9E"},
-  {"Material You Monet","#0B0F14","#16202B","#7DD3FC","#A8BCD8"},
-  {"Violet Glass","#050208","#1A1033","#A78BFA","#C4B5FD"},
-  {"Sunset Mask","#0D0508","#241016","#FF7043","#D8A8B8"},
-  {"Dracula","#282A36","#343746","#BD93F9","#B8BAD8"},
-  {"Nord","#2E3440","#3B4252","#88C0D0","#A8BCD0"},
-  {"Catppuccin Mocha","#1E1E2E","#313244","#CBA6F7","#B8B8D8"},
-  {"Tokyo Night","#1A1B26","#24283B","#7AA2F7","#A8B8D8"}};
- protected void onCreate(Bundle b){super.onCreate(b);p=getSharedPreferences("sleek",0);palette=extractIconColors();applyTheme();build();show("Home");}
- void applyTheme(){int i=Math.max(0,Math.min(THEMES.length-1,p.getInt("theme",0)));BG=Color.parseColor(THEMES[i][1]);CARD=Color.parseColor(THEMES[i][2]);ACC=Color.parseColor(THEMES[i][3]);MUT=Color.parseColor(THEMES[i][4]);if(i==4&&Build.VERSION.SDK_INT>=31){try{ACC=getColor(android.R.color.system_accent1_200);CARD=getColor(android.R.color.system_neutral1_900);MUT=getColor(android.R.color.system_accent2_200);}catch(Exception ignored){}}}
+  {"Sleek","#000000","#120A24","#FF6BCE","#A86BFF","#E8B7FF"},
+  {"Phantom Violet","#000000","#120A24","#8B5CF6","#EC4899","#B8A8D8"},
+  {"Cyber Mask","#000000","#08131A","#22D3EE","#EC407A","#A8C8D8"},
+  {"Mono AMOLED","#000000","#0A0A0A","#F5F0FF","#9E9E9E","#B8B8B8"},
+  {"Monet","#000000","#101016","#A78BFA","#F0ABFC","#C4B5FD"},
+  {"Ultraviolet","#050208","#1A1033","#A78BFA","#6D28D9","#C4B5FD"},
+  {"Ember","#0D0508","#241016","#FF7043","#EC407A","#D8A8B8"},
+  {"Sakura Night","#0A0510","#1E0F24","#FF8FAB","#B388FF","#E8C8D8"},
+  {"Aurora","#020A0A","#0A1F1E","#34D399","#22D3EE","#A8D8CC"},
+  {"Glacier","#020810","#0A1826","#7DD3FC","#818CF8","#A8BCD8"},
+  {"Nebula","#05030F","#150E2E","#818CF8","#E879F9","#B8B8E8"}};
+ static final int MONET_THEME=4;
+ String versionName(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(Exception e){return "";}}
+ protected void onCreate(Bundle b){super.onCreate(b);p=getSharedPreferences("sleek",0);applyTheme();build();show("Home");}
+ void applyTheme(){int i=Math.max(0,Math.min(THEMES.length-1,p.getInt("theme",0)));
+  BG=Color.parseColor(THEMES[i][1]);CARD=Color.parseColor(THEMES[i][2]);ACC=Color.parseColor(THEMES[i][3]);ACC2=Color.parseColor(THEMES[i][4]);MUT=Color.parseColor(THEMES[i][5]);PINK=ACC;
+  monetCols=loadMonet();
+  if(i==MONET_THEME&&monetCols!=null){ACC=monetCols[0];ACC2=monetCols[1];PINK=ACC;
+   BG=blend(0xFF000000,monetCols[0],0.07f);CARD=blend(0xFF0B0B12,monetCols[0],0.16f);MUT=blend(monetCols[2],0xFFFFFFFF,0.45f);}
+  int[] f=activeFade();p.edit().putInt("ui_bg",BG).putInt("ui_card",CARD).putInt("ui_acc",ACC).putInt("ui_mut",MUT).putInt("ui_fade0",f[0]).putInt("ui_fade1",f[1]).apply();}
  int dp(int v){return (int)(v*getResources().getDisplayMetrics().density);}
- GradientDrawable bg(int c,int r){GradientDrawable g=new GradientDrawable();g.setColor(c);g.setCornerRadius(dp(r));g.setStroke(dp(1),0x2E8B5CF6);return g;}
+ GradientDrawable bg(int c,int r){GradientDrawable g=new GradientDrawable();g.setColor(c);g.setCornerRadius(dp(r));g.setStroke(dp(1),alpha(ACC,0x40));return g;}
  TextView tv(String s,int sz,int col,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(sz);t.setTextColor(col);t.setTypeface(font());t.setPadding(dp(2),dp(2),dp(2),dp(2));t.setLineSpacing(dp(2),1.05f);return t;}
  Button btn(String s,boolean primary){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setTextSize(15);b.setTypeface(font());b.setTextColor(primary?Color.WHITE:TXT);b.setBackground(primary?gradBg(14):bg(CARD,14));b.setPadding(dp(16),dp(12),dp(16),dp(12));b.setMinHeight(dp(52));LinearLayout.LayoutParams l=new LinearLayout.LayoutParams(-1,-2);l.setMargins(0,dp(4),0,dp(4));b.setLayoutParams(l);return b;}
  LinearLayout card(){LinearLayout c=new LinearLayout(this);c.setOrientation(1);c.setBackground(bg(CARD,18));c.setPadding(dp(18),dp(16),dp(18),dp(16));LinearLayout.LayoutParams l=new LinearLayout.LayoutParams(-1,-2);l.setMargins(dp(16),dp(6),dp(16),dp(6));c.setLayoutParams(l);return c;}
@@ -84,13 +107,12 @@ public class MainActivity extends Activity{
   FrameLayout hero=new FrameLayout(this);hero.setLayoutParams(new LinearLayout.LayoutParams(-1,-2));fadeView=new FadeView(this);
   hero.addView(fadeView,new FrameLayout.LayoutParams(-1,dp(132)));
   LinearLayout head=new LinearLayout(this);head.setOrientation(1);head.setMinimumHeight(dp(132));head.setPadding(dp(20),dp(18),dp(20),dp(12));
-  LinearLayout titleRow=new LinearLayout(this);titleRow.setGravity(Gravity.CENTER_VERTICAL);TextView heart=tv(" ♥",14,PINK,true);titleRow.addView(tv(p.getInt("theme",0)==0?"🦊 ":"",22,TXT,false));titleRow.addView(tv("SleekGisk",26,TXT,true));titleRow.addView(heart);head.addView(titleRow);TextView sub=tv(p.getInt("theme",0)==0?"Sleek root manager  •  v0.5.0":"Companion  •  v0.5.0",14,MUT,false);sub.setTypeface(font());head.addView(sub);
+  LinearLayout titleRow=new LinearLayout(this);titleRow.setGravity(Gravity.CENTER_VERTICAL);TextView heart=tv(" ♥",14,PINK,true);titleRow.addView(tv("🦊 ",22,TXT,false));titleRow.addView(tv("SleekGisk",26,TXT,true));titleRow.addView(heart);head.addView(titleRow);TextView sub=tv("Root manager  •  v"+versionName(),14,MUT,false);sub.setTypeface(font());head.addView(sub);
   status=tv(rootLabel,13,Boolean.TRUE.equals(rootGranted)?0xFF69F0AE:Boolean.FALSE.equals(rootGranted)?0xFFFF8A80:0xFFFFC107,true);status.setBackground(bg(0x66000000,12));status.setShadowLayer(dp(2),0,dp(1),0xFF000000);LinearLayout.LayoutParams slp=new LinearLayout.LayoutParams(-2,-2);slp.setMargins(0,dp(6),0,dp(2));status.setLayoutParams(slp);head.addView(status);
-  // palette swatches
   LinearLayout sw=new LinearLayout(this);sw.setPadding(dp(2),dp(8),dp(2),dp(0));sw.setGravity(Gravity.CENTER_VERTICAL);
-  for(int c:activePalette()){View dot=new View(this);GradientDrawable gd=new GradientDrawable();gd.setShape(GradientDrawable.OVAL);gd.setColor(c);gd.setStroke(dp(1),0x66FFFFFF);dot.setBackground(gd);
+  for(int c:activeFade()){View dot=new View(this);GradientDrawable gd=new GradientDrawable();gd.setShape(GradientDrawable.OVAL);gd.setColor(c);gd.setStroke(dp(1),0x66FFFFFF);dot.setBackground(gd);
    LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(10),dp(10));lp.setMargins(dp(2),0,dp(2),0);sw.addView(dot,lp);}
-  int palMode=Math.max(0,Math.min(3,p.getInt("palette",0)));TextView ps=tv("  "+(palMode==0?paletteSrc:palMode==1?"Phantom Violet palette":palMode==2?"KernelSU mono palette":"APatch green palette"),11,MUT,false);sw.addView(ps);head.addView(sw);
+  head.addView(sw);
   hero.addView(head,new FrameLayout.LayoutParams(-1,-2));root.addView(hero);startFade();
   scrollView=new ScrollView(this);ScrollView sv=scrollView;content=new LinearLayout(this);content.setOrientation(1);content.setPadding(0,dp(6),0,dp(24));sv.addView(content);root.addView(sv,new LinearLayout.LayoutParams(-1,0,1));
   nav=new LinearLayout(this);nav.setBackgroundColor(BG);nav.setPadding(dp(6),dp(6),dp(6),dp(10));
@@ -98,15 +120,15 @@ public class MainActivity extends Activity{
   boolean narrow=getResources().getDisplayMetrics().widthPixels<dp(380);
   for(String[] t:tabs){Button b=new Button(this);b.setText(narrow?t[0]:t[0]+"\n"+t[1]);b.setTag(t[1]);b.setAllCaps(false);b.setTypeface(font());b.setTextSize(narrow?16:11);b.setTextColor(MUT);b.setBackground(bg(BG,14));b.setPadding(dp(2),dp(6),dp(2),dp(6));b.setMinHeight(dp(54));b.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));b.setOnClickListener(v->show(t[1]));nav.addView(b);}
   root.addView(nav);setContentView(root);}
- void show(String t){tab=t;showGen++;gatedBtns.clear();gatedBase.clear();gatedExtra.clear();content.removeAllViews();for(int i=0;i<nav.getChildCount();i++){Button b=(Button)nav.getChildAt(i);boolean sel=t.equals(b.getTag());b.setBackground(sel?bg(0xFF241547,14):bg(BG,14));b.setTextColor(sel?TXT:MUT);}
+ void show(String t){tab=t;showGen++;gatedBtns.clear();gatedBase.clear();gatedExtra.clear();content.removeAllViews();for(int i=0;i<nav.getChildCount();i++){Button b=(Button)nav.getChildAt(i);boolean sel=t.equals(b.getTag());b.setBackground(sel?bg(blend(BG,ACC,0.28f),14):bg(BG,14));b.setTextColor(sel?TXT:MUT);}
   if(t.equals("Home"))home();else if(t.equals("Misc"))device();else if(t.equals("Modules"))modules();else if(t.equals("Repos"))repos();else if(t.equals("Superuser"))superuser();else if(t.equals("Terminal"))terminal();else settings();}
  void home(){LinearLayout c=card();c.addView(tv("Magisk",20,TXT,true));TextView info=tv("Checking…",14,MUT,false);c.addView(info);
   Button check=btn("Check root / Magisk",true);check.setOnClickListener(v->run("id; magisk -v 2>/dev/null; magisk -V 2>/dev/null; getprop ro.build.version.release; uname -r",o->{info.setText(o.trim().isEmpty()?"No su / Magisk response. Grant root to SleekGisk in Magisk, then retry.":o);setRootState(o.contains("uid=0"),o.contains("uid=0")?"Root: granted ✓":"Root: not granted / not detected");}));c.addView(check);content.addView(c);info.setText("Tap Check root when ready — SleekGisk never spawns su on launch.");
   LinearLayout r=card();r.addView(tv("Reboot",18,TXT,true));String[][] opts={{"Reboot","reboot"},{"Recovery","reboot recovery"},{"Bootloader","reboot bootloader"},{"Safe mode note",""}};
   LinearLayout grid=null;for(int i=0;i<opts.length;i++){String[] o=opts[i];if(i%2==0){grid=new LinearLayout(this);r.addView(grid);}Button b=btn(o[0],false);LinearLayout.LayoutParams bl=new LinearLayout.LayoutParams(0,-2,1);bl.setMargins(i%2==0?0:dp(4),dp(4),i%2==0?dp(4):0,dp(4));b.setLayoutParams(bl);if(!o[1].isEmpty())gate(b);b.setOnClickListener(v->{if(o[1].isEmpty())toast("Safe mode: use Magisk app / hardware keys. Not faked here.");else confirm(o[0]+" now?","Root command: "+o[1],()->run(o[1],x->toast(x)));});grid.addView(b);}r.addView(tv(Boolean.TRUE.equals(rootGranted)?"Root granted — reboot actions enabled.":"Greyed: needs root. Grant SleekGisk in Magisk, then Check root.",12,MUT,false));content.addView(r);
-  LinearLayout inf=card();inf.addView(tv("Install / patch",18,TXT,true));inf.addView(tv("Boot patching, OTA install, Zygisk and DenyList configuration stay in official Magisk — this companion does not patch images or configure hiding/bypass. Module ZIP install is in Modules.",14,MUT,false));content.addView(inf);
+  LinearLayout inf=card();inf.addView(tv("Install / patch",18,TXT,true));inf.addView(tv("Patching stays in official Magisk. Module ZIPs install from Modules.",14,MUT,false));content.addView(inf);
   LinearLayout lg=card();lg.addView(tv("Logs",18,TXT,true));TextView lv=tv("Tap load",13,MUT,false);Button lb=gate(btn("Load Magisk log tail",false));lb.setOnClickListener(v->run("tail -n 60 /data/adb/magisk.log 2>/dev/null || tail -n 60 /cache/magisk.log 2>/dev/null || echo No readable log",o->lv.setText(o)));lg.addView(lb);lg.addView(lv);content.addView(lg);
-  LinearLayout a=card();a.addView(tv("About / credit",18,TXT,true));a.addView(tv("Original companion redesign inspired by Magisk (topjohnwu, GPL-3.0). No Magisk code/assets copied. This app does not hide root, bypass integrity, or replace Magisk — keep official Magisk installed for patching/policy. Online module repo was removed from Magisk app in v24+; modules are installed from ZIP/files now.",14,MUT,false));content.addView(a);content.addView(migrationCard());}
+  LinearLayout a=card();a.addView(tv("About / credit",18,TXT,true));a.addView(tv("Inspired by Magisk (topjohnwu, GPL-3.0). Original code/art. Keep official Magisk for patching + policy.",14,MUT,false));content.addView(a);content.addView(migrationCard());}
  void modules(){LinearLayout top=card();top.addView(tv("Modules",20,TXT,true));top.addView(tv("/data/adb/modules — changes apply after reboot.",13,MUT,false));
   Button inst=gate(btn("Install module ZIP",true));inst.setOnClickListener(v->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("*/*");i.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"application/zip","application/octet-stream"});i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,42);});top.addView(inst);
   Button ref=btn("Refresh",false);ref.setOnClickListener(v->show("Modules"));top.addView(ref);content.addView(top);
@@ -159,7 +181,7 @@ public class MainActivity extends Activity{
   return c;}
 
  LinearLayout parityCard(){LinearLayout c=card();c.addView(tv("Parity — Magisk + forks, honest",18,TXT,true));
-  c.addView(tv("✓ Real here: modules install/enable/disable/remove/action, WebUI detect, root shell terminal, su popup+log, read-only policies, denylist status/count (migration), logs, reboot grid, device/root-method detect + compat grey, bundled repo catalog Chinese→English, 11 themes/Monet, migration preflight/backup/verify.\n✓ In SleekGisk fork (unflashed): daemon, boot/init_boot patch, upstream superuser/modules.\n✗ Not yet real: SuList (Delta), App Profile (KernelSU), KPM (APatch), OTA boot streaming, timed-grant UI, live repo fetch (companion no-INTERNET by design), full TTY/ANSI terminal (companion = 1-command shell), policy editing (official/fork owns it).\nBy design, never: root-hiding, DenyList/HMA configuring, integrity/keybox bypass.",13,MUT,false));return c;}
+  c.addView(tv("✓ Real here: modules install/enable/disable/remove/action, WebUI detect, root shell terminal, su popup+log, read-only policies, denylist status/count (migration), logs, reboot grid, device/root-method detect + compat grey, bundled repo catalog Chinese→English, 11 themes, Monet, fades, banners, migration preflight/backup/verify.\n✓ In SleekGisk fork (unflashed): daemon, boot/init_boot patch, upstream superuser/modules.\n✗ Not yet real: SuList (Delta), App Profile (KernelSU), KPM (APatch), OTA boot streaming, timed-grant UI, live repo fetch (companion no-INTERNET by design), full TTY/ANSI terminal (companion = 1-command shell), policy editing (official/fork owns it).\nBy design, never: root-hiding, DenyList/HMA configuring, integrity/keybox bypass.",13,MUT,false));return c;}
  void device(){LinearLayout c=card();c.addView(tv("Misc — device & root combos",20,TXT,true));
   String model=Build.MODEL,dev=Build.DEVICE,brand=Build.BRAND,rel=Build.VERSION.RELEASE;int api=Build.VERSION.SDK_INT;
   String kernel=System.getProperty("os.version","?");String arch=Build.SUPPORTED_ABIS.length>0?Build.SUPPORTED_ABIS[0]:"?";
@@ -194,7 +216,7 @@ public class MainActivity extends Activity{
   {"Nothing OS Glyph Mod","Nothing 手机灯效","Glyph lights mod — Nothing devices only","Magisk","API 31+","arm64","Nothing"},
  };
  void repos(){LinearLayout c=card();c.addView(tv("Module repos",20,TXT,true));
-  c.addView(tv("Bundled catalog — offline. Live repo browsing needs INTERNET permission (fork build includes it; companion stays no-INTERNET by default, so no fake live fetch). Chinese descriptions translated to English below, cached/bundled.",13,MUT,false));
+  c.addView(tv("Bundled catalog, offline. Chinese → English.",13,MUT,false));
   for(String[] r:REPOS)c.addView(tv("• "+r[0]+" — "+r[1],13,MUT,false));
   EditText q=new EditText(this);q.setHint("Search modules…");q.setTextColor(TXT);q.setHintTextColor(MUT);c.addView(q);
   Button go=btn("Search / filter",true);c.addView(go);content.addView(c);
@@ -208,7 +230,7 @@ public class MainActivity extends Activity{
     x.addView(tv(mod[3]+" • "+mod[4]+" • "+mod[5]+(mod[6].isEmpty()?"":" • "+mod[6]+" only")+"\n"+compatWhy(okApi,okBrand,okArch,okRoot)+(Boolean.TRUE.equals(rootGranted)?"":"\nInstall greyed: needs root."),13,ok?ACC:PINK,false));
     Button ins=gate(btn(ok?"Install (pick ZIP)":"Install anyway (warn)",ok));ins.setOnClickListener(v->confirm(ok?"Install "+mod[0]+"?":"⚠ Incompatible — install anyway?","Compatibility: API "+Build.VERSION.SDK_INT+", "+Build.BRAND+" "+Build.MODEL+", "+(Build.SUPPORTED_ABIS.length>0?Build.SUPPORTED_ABIS[0]:"")+". Pick the module ZIP next; installs via magisk --install-module, reboot after.",()->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("*/*");i.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"application/zip","application/octet-stream"});i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,42);}));x.addView(ins);list.addView(x);}if(shown==0)list.addView(tv("No modules match that search.",15,MUT,false));};
   go.setOnClickListener(v->render.run());q.addTextChangedListener(new android.text.TextWatcher(){public void afterTextChanged(android.text.Editable s){render.run();}public void beforeTextChanged(CharSequence s,int a,int b,int c){}public void onTextChanged(CharSequence s,int a,int b,int c){}});q.setOnEditorActionListener((v,a,e)->{render.run();return true;});render.run();}
- void superuser(){LinearLayout c=card();c.addView(tv("Superuser",20,TXT,true));c.addView(tv("Policy is owned by official Magisk — grant/revoke apps there (newer Magisk: pre-authorize in its Superuser tab). This companion shows the log honestly, it does not fake policy editing.",14,MUT,false));
+ void superuser(){LinearLayout c=card();c.addView(tv("Superuser",20,TXT,true));c.addView(tv("Grant/revoke in official Magisk. Log + policies here are read-only.",14,MUT,false));
   Button test=btn("Test su request popup",true);test.setOnClickListener(v->{if(!p.getBoolean("su_popup",true)){toast("Su popup disabled in Settings");return;}Intent i=new Intent(this,SuRequestActivity.class);i.putExtra("package",getPackageName());i.putExtra("uid",android.os.Process.myUid());startActivity(i);});c.addView(test);
   c.addView(tv("Saved policy / prompt log:",15,TXT,true));c.addView(tv(p.getString("su_log","(none yet)"),12,MUT,false));
   TextView log=tv("Loading log…",13,MUT,false);c.addView(log);content.addView(c);
@@ -216,7 +238,7 @@ public class MainActivity extends Activity{
   run("magisk --sqlite 'SELECT uid,package_name,policy,until FROM policies;' 2>/dev/null || echo 'No readable policies (root not granted or none set)'",o->pol.setText(o.trim().isEmpty()?"(no policies yet)":o));
   run("ls -lt /data/adb/magisk.log /cache/magisk.log 2>/dev/null; tail -n 80 /data/adb/magisk.log 2>/dev/null || tail -n 80 /cache/magisk.log 2>/dev/null || echo 'No readable Magisk log (root not granted or log elsewhere).'",o->log.setText(o));}
  void terminal(){LinearLayout c=card();c.addView(tv("Terminal",20,TXT,true));
-  c.addView(tv("Root shell (one command at a time, output below). Full TTY/ANSI terminal lives in fork v31 base; this is the companion shell.",13,MUT,false));
+  c.addView(tv("Root shell, one command at a time.",13,MUT,false));
   EditText cmd=new EditText(this);cmd.setHint("id; magisk -v");cmd.setTextColor(TXT);cmd.setHintTextColor(MUT);cmd.setTypeface(Typeface.MONOSPACE);c.addView(cmd);
   TextView out=tv("$ ready",12,TXT,false);out.setTypeface(Typeface.MONOSPACE);out.setTextIsSelectable(true);
   Button runB=btn("Run as root",true);runB.setOnClickListener(v->{String q=cmd.getText().toString().trim();if(q.isEmpty())return;
@@ -226,21 +248,31 @@ public class MainActivity extends Activity{
   for(String[] q:quick){Button b=btn(q[0],false);b.setOnClickListener(v->{cmd.setText(q[1]);runB.performClick();});c.addView(b);}
   c.addView(out);content.addView(c);}
  void rebuildPreservingScroll(String t){int y=scrollView!=null?scrollView.getScrollY():0;build();show(t);if(scrollView!=null)scrollView.post(()->scrollView.scrollTo(0,y));}
- void settings(){LinearLayout c=card();c.addView(tv("Settings",20,TXT,true));c.addView(tv("Appearance — theme",16,TXT,true));
-  for(int i=0;i<THEMES.length;i++){final int idx=i;LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(0,dp(2),0,dp(2));
-   for(int k=1;k<=3;k++){View dot=new View(this);GradientDrawable gd=new GradientDrawable();gd.setShape(GradientDrawable.OVAL);gd.setColor(Color.parseColor(THEMES[i][k]));gd.setStroke(dp(1),0x55FFFFFF);dot.setBackground(gd);LinearLayout.LayoutParams dl=new LinearLayout.LayoutParams(dp(16),dp(16));dl.setMargins(dp(2),0,dp(2),0);row.addView(dot,dl);}
-   Button b=btn((p.getInt("theme",0)==i?"● ":"○ ")+THEMES[i][0],p.getInt("theme",0)==i);b.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));b.setOnClickListener(v->{p.edit().putInt("theme",idx).apply();applyTheme();rebuildPreservingScroll("Settings");});row.addView(b);c.addView(row);}content.addView(c);c=card();c.addView(tv("Behavior",16,TXT,true));
-  c.addView(tv("Confirm before root actions",16,TXT,true));Switch sw=new Switch(this);sw.setText("Always confirm");sw.setTextColor(TXT);sw.setChecked(p.getBoolean("confirm",true));sw.setOnCheckedChangeListener((v,chk)->p.edit().putBoolean("confirm",chk).apply());c.addView(sw);
-  c.addView(tv("Superuser popup",16,TXT,true));Switch sp=new Switch(this);sp.setText("Enable Sleek su prompt UI");sp.setTextColor(TXT);sp.setChecked(p.getBoolean("su_popup",true));sp.setOnCheckedChangeListener((v,chk)->p.edit().putBoolean("su_popup",chk).apply());c.addView(sp);c.addView(tv("Companion cannot intercept other apps' su calls alone — Magisk daemon owns that. Prompt/policy/log work; test it in Superuser tab.",13,MUT,false));
-  content.addView(c);c=card();c.addView(tv("Fade & palette",16,TXT,true));
-  c.addView(tv("Fancy color fade",16,TXT,true));
-  Switch ff=new Switch(this);ff.setText("Animated Magisk-mask gradient header/buttons");ff.setTextColor(TXT);ff.setChecked(p.getBoolean("fancy_fade",true));
+ LinearLayout previewRow(String label,boolean sel,int[] cols,Runnable pick){
+  LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(0,dp(2),0,dp(2));
+  View pill=new View(this);GradientDrawable gd=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,cols);gd.setCornerRadius(dp(9));gd.setStroke(dp(1),0x55FFFFFF);pill.setBackground(gd);
+  LinearLayout.LayoutParams pl=new LinearLayout.LayoutParams(dp(44),dp(18));pl.setMargins(dp(2),0,dp(8),0);row.addView(pill,pl);
+  Button b=btn((sel?"● ":"○ ")+label,sel);b.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
+  b.setOnClickListener(v->pick.run());row.addView(b);return row;}
+ void settings(){LinearLayout c=card();c.addView(tv("Settings",20,TXT,true));c.addView(tv("Theme",16,TXT,true));
+  for(int i=0;i<THEMES.length;i++){final int idx=i;
+   int[] cols=i==MONET_THEME&&monetCols!=null?monetCols:new int[]{Color.parseColor(THEMES[i][3]),Color.parseColor(THEMES[i][4])};
+   c.addView(previewRow(THEMES[i][0],p.getInt("theme",0)==i,cols,()->{p.edit().putInt("theme",idx).apply();applyTheme();rebuildPreservingScroll("Settings");}));}
+  if(p.getInt("theme",0)==MONET_THEME)c.addView(tv(monetCols!=null?"Wallpaper "+String.format("#%06X",monetPrimary&0xFFFFFF):"No wallpaper colors found — using Sleek accents.",12,MUT,false));
+  content.addView(c);c=card();c.addView(tv("Color fade",16,TXT,true));
+  Switch ff=new Switch(this);ff.setText("Animate");ff.setTextColor(TXT);ff.setTypeface(font());ff.setChecked(p.getBoolean("fancy_fade",true));
   ff.setOnCheckedChangeListener((v,chk)->{p.edit().putBoolean("fancy_fade",chk).apply();rebuildPreservingScroll("Settings");});c.addView(ff);
-  String[] pals={"Magisk icon / mask","Phantom Violet","KernelSU mono","APatch green"};
-  for(int i=0;i<pals.length;i++){final int idx=i;Button b=btn((p.getInt("palette",0)==i?"● ":"○ ")+pals[i],p.getInt("palette",0)==i);
-   b.setOnClickListener(v->{p.edit().putInt("palette",idx).apply();rebuildPreservingScroll("Settings");});c.addView(b);}
-  c.addView(tv("Palette source: "+paletteSrc+". KernelSU/APatch presets are color inspiration only, original UI.",13,MUT,false));
-  c.addView(tv("No hide-root / DenyList / integrity options here by design. Use official Magisk for core settings (Zygisk, update channel, superuser auth).",13,MUT,false));content.addView(c);}
+  String[] fades={"Theme","Sleek","Phantom","Sunset","Ocean","Aurora","Mono","Monet"};
+  for(int i=0;i<fades.length;i++){final int idx=i;
+   c.addView(previewRow(fades[i],fadeMode()==i,fadeSet(i,ACC,ACC2,monetCols),()->{p.edit().putInt("fade",idx).apply();rebuildPreservingScroll("Settings");}));}
+  content.addView(c);c=card();c.addView(tv("Banner",16,TXT,true));
+  String[] banners={"Aurora","Sakura","Starfield","Waves","Grid","Minimal"};
+  for(int i=0;i<banners.length;i++){final int idx=i;
+   c.addView(previewRow(banners[i],p.getInt("banner",0)==i,activeFade(),()->{p.edit().putInt("banner",idx).apply();rebuildPreservingScroll("Settings");}));}
+  content.addView(c);c=card();c.addView(tv("Behavior",16,TXT,true));
+  c.addView(tv("Confirm before root actions",16,TXT,true));Switch sw=new Switch(this);sw.setText("Always confirm");sw.setTextColor(TXT);sw.setTypeface(font());sw.setChecked(p.getBoolean("confirm",true));sw.setOnCheckedChangeListener((v,chk)->p.edit().putBoolean("confirm",chk).apply());c.addView(sw);
+  c.addView(tv("Superuser popup",16,TXT,true));Switch sp=new Switch(this);sp.setText("Enable Sleek su prompt UI");sp.setTextColor(TXT);sp.setTypeface(font());sp.setChecked(p.getBoolean("su_popup",true));sp.setOnCheckedChangeListener((v,chk)->p.edit().putBoolean("su_popup",chk).apply());c.addView(sp);c.addView(tv("Test it in Superuser. Magisk owns real su interception.",13,MUT,false));
+  content.addView(c);}
  protected void onActivityResult(int req,int res,Intent data){super.onActivityResult(req,res,data);if(req!=42||res!=RESULT_OK||data==null)return;Uri u=data.getData();if(u==null){toast("No file picked");return;}
   confirm("Install module?","Runs: magisk --install-module <picked zip>. Reboot after.",()->ex.execute(()->{try{File f=new File(getCacheDir(),"module.zip");try(InputStream in=getContentResolver().openInputStream(u);OutputStream out=new FileOutputStream(f)){if(in==null)throw new IOException("Cannot open picked file");byte[]buf=new byte[8192];int n;while((n=in.read(buf))>0)out.write(buf,0,n);}if(f.length()==0)throw new IOException("Picked file is empty");
    String o=execRoot("magisk --install-module '"+f.getAbsolutePath()+"'",120);f.delete();runOnUiThread(()->{toast(o.length()>300?o.substring(0,300):o);show("Modules");});}catch(Exception e){runOnUiThread(()->toast("Install failed: "+e.getMessage()));}}));}
