@@ -1,4 +1,4 @@
-# SleekGisk design system — dark yet colorful (v0.5.6)
+# SleekGisk design system — dark yet colorful (v0.5.7)
 
 AMOLED black base so neon accents read as *state*, not decoration. Pink stays a
 tiny accent; teal/ember only appear where they mean something.
@@ -87,3 +87,6 @@ val SleekDanger = Color(0xFFFF3B5C); val SleekMuted = Color(0xFFC4B5FD)
   }
 }
 ```
+
+## Settings & responsive (v0.5.7)
+See SETTINGS.md for refined/new options, size classes, and testing checklist.

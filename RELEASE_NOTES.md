@@ -1,5 +1,21 @@
 # SleekGisk release notes
 
+## v0.5.7 — Settings refined + customization + responsive (Dec 31, 2026)
+- Settings regrouped/deduped: General, Security, Modules, Appearance,
+  Accessibility, Backup & updates; one label + description per toggle.
+  Full list + justification + testing checklist in SETTINGS.md.
+- New wired options: start tab; su auto-deny timeout (5/10/20/30s);
+  unknown-app default Ask/Auto-deny; saved prompt-choice count/forget;
+  logging level Off/Basic/Verbose; module sort Name/Risk/Disabled;
+  risk-meter + reboot-reminder toggles; display mode AMOLED (default)/Dark/Light;
+  layout density; font size 90/100/115/130%; update channel preference;
+  export/import settings JSON; reset to defaults.
+- Responsive: window size classes (compact/medium/expanded/large-foldable),
+  cards cap ~840dp on wide screens, hero/nav adapt by width, rotation/fold
+  rebuild preserves tab. Sleek Neon/Kitsune theme baseline preserved.
+- Same package/signer, installs-over v0.5.6, settings kept, no INTERNET.
+  Nothing flashed; on-device verdict pending.
+
 ## v0.5.6 — Sleek Neon design polish, risk meter, timeline (Dec 31, 2026)
 - New default Sleek Neon tokens (DESIGN.md): AMOLED black, surface #120A24,
   primary #FF4FD8 -> electric violet #7C3AED, teal #00E5CC / ember #FF7A18

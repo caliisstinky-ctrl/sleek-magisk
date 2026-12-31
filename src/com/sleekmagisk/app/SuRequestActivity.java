@@ -4,13 +4,14 @@ public class SuRequestActivity extends Activity{
  int secs=10;boolean decided=false;Handler h=new Handler(Looper.getMainLooper());TextView timer;String pkg;int uid;
  Typeface poppins(){try{return Typeface.createFromAsset(getAssets(),"fonts/poppins_regular.ttf");}catch(Exception e){return Typeface.DEFAULT;}} int dp(int v){return (int)(v*getResources().getDisplayMetrics().density);}
  protected void onCreate(Bundle b){super.onCreate(b);pkg=getIntent().getStringExtra("package");if(pkg==null)pkg=getPackageName();uid=getIntent().getIntExtra("uid",-1);
-  SharedPreferences p=getSharedPreferences("sleek",0);
+  SharedPreferences p=getSharedPreferences("sleek",0);secs=Math.max(3,p.getInt("su_timeout",10));
+  if(p.getInt("su_default",0)==1&&!"always".equals(p.getString("policy_"+pkg,""))){decided=true;String prev0=p.getString("su_log","");p.edit().putString("su_log",System.currentTimeMillis()+" "+pkg+" uid="+uid+" deny_default\n"+prev0).apply();Toast.makeText(this,"SleekGisk: auto-denied (default)",Toast.LENGTH_SHORT).show();finish();return;}
   // Already allowed forever? No prompt — roast them and wave them through.
   if("always".equals(p.getString("policy_"+pkg,""))){
    String label=pkg;try{label=getPackageManager().getApplicationLabel(getPackageManager().getApplicationInfo(pkg,0)).toString();}catch(Exception e){}
    int count=1;String prev=p.getString("su_log","");for(String l:prev.split("\n"))if(l.contains(" "+pkg+" "))count++;
    if(p.getBoolean("su_roast",true))Toast.makeText(this,"\uD83D\uDD25 "+MainActivity.roastLine(label,count,(int)(System.currentTimeMillis()/1000)),Toast.LENGTH_LONG).show();
-   decided=true;String log=System.currentTimeMillis()+" "+pkg+" uid="+uid+" roast_grant\n"+prev;if(log.length()>8000)log=log.substring(0,8000);
+   decided=true;String log=System.currentTimeMillis()+" "+pkg+" uid="+uid+" roast_grant\n"+prev;int cap=p.getInt("log_level",1)==2?24000:8000;if(log.length()>cap)log=log.substring(0,cap);
    p.edit().putString("su_log",log).apply();finish();return;}
   int pink=p.getInt("ui_fade0",0xFFFF6BCE),violet=p.getInt("ui_fade1",0xFFA86BFF),lav=p.getInt("ui_mut",0xFFE8B7FF);int cardC=p.getInt("ui_card1",0xFF1A0B26),cardC2=p.getInt("ui_card2",0xFF0D0618);
   FrameLayout frame=new FrameLayout(this);frame.setBackgroundColor(0x332A1450);ScrollView sv=new ScrollView(this);
@@ -42,7 +43,7 @@ public class SuRequestActivity extends Activity{
   setContentView(frame);tick();}
  void tick(){timer.setText("Auto-denies in "+secs+"s");if(secs--<=0){decide("deny_timeout");return;}h.postDelayed(this::tick,1000);}
  void decide(String d){if(decided)return;decided=true;h.removeCallbacksAndMessages(null);SharedPreferences p=getSharedPreferences("sleek",0);
-  String log=p.getString("su_log","");log=System.currentTimeMillis()+" "+pkg+" uid="+uid+" "+d+"\n"+log;if(log.length()>8000)log=log.substring(0,8000);
+  String log=p.getString("su_log","");log=System.currentTimeMillis()+" "+pkg+" uid="+uid+" "+d+"\n"+log;int cap=p.getInt("log_level",1)==2?24000:8000;if(log.length()>cap)log=log.substring(0,cap);
   p.edit().putString("su_log",log).putString("policy_"+pkg,d).apply();
   Toast.makeText(this,"SleekGisk: "+d,Toast.LENGTH_SHORT).show();finish();}
  protected void onDestroy(){h.removeCallbacksAndMessages(null);super.onDestroy();}
