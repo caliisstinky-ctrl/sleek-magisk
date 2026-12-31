@@ -1,5 +1,23 @@
 # SleekGisk release notes
 
+## v0.5.6 — Sleek Neon design polish, risk meter, timeline (Dec 31, 2026)
+- New default Sleek Neon tokens (DESIGN.md): AMOLED black, surface #120A24,
+  primary #FF4FD8 -> electric violet #7C3AED, teal #00E5CC / ember #FF7A18
+  only for risk, success #2EE66B / warning #FFC400 / danger #FF3B5C state
+  colors always paired with icon + label. Bold text actually renders bold now
+  (tv() ignored its bold flag before).
+- Home: big root-status hero (adaptive color/icon/label), device line, wired
+  quick toggles (auto-su, confirm), Recent changes timeline (module toggles,
+  removals and installs timestamped, last 8).
+- Modules: install stepper (Pick ZIP -> Verify -> Install -> Reboot) and a
+  per-module risk meter (Low plain, Medium action.sh/WebUI, High both or
+  pending removal), explained in-app.
+- Accessibility: Settings card with Reduce motion (also honors system
+  animator-scale=0) and Larger text +15%, TalkBack descriptions on nav,
+  status, toggles and risk meters, WCAG AA white/lavender on black.
+- Same package/signer, installs-over v0.5.5, settings kept, no INTERNET.
+  Nothing flashed; on-device verdict pending.
+
 ## v0.5.5 — Kitsune theme throughout, module disabled state, auto-su (Dec 31, 2026)
 - Kitsune Sleek theme copied across the whole app (same tokens as Sleek Hub):
   AMOLED black, violet-glass card gradient (#1A0B26 -> #0D0618 family, derived

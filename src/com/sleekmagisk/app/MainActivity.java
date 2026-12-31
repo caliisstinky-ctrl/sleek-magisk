@@ -2,12 +2,14 @@ package com.sleekmagisk.app;
 import android.app.*;import android.content.*;import android.graphics.*;import android.graphics.drawable.*;import android.net.Uri;import android.os.*;import android.view.*;import android.widget.*;import android.animation.*;
 import java.io.*;import java.util.*;import java.util.concurrent.*;
 public class MainActivity extends Activity{
- int BG=0xFF000000,CARD=0xFF120A24,CARD1=0xFF1A0B26,CARD2=0xFF0D0618,TXT=0xFFF5F0FF,MUT=0xFFE8B7FF,ACC=0xFFA86BFF,PINK=0xFFFF6BCE;TextView homeInfo;Typeface poppins;Typeface font(){if(poppins==null){try{poppins=Typeface.createFromAsset(getAssets(),"fonts/poppins_regular.ttf");}catch(Exception e){poppins=Typeface.DEFAULT;}}return poppins;}
+ int BG=0xFF000000,CARD=0xFF120A24,CARD1=0xFF1A0B26,CARD2=0xFF0D0618,TXT=0xFFFFFFFF,MUT=0xFFC4B5FD,ACC=0xFF7C3AED,PINK=0xFFFF4FD8;
+ static final int TEAL=0xFF00E5CC,EMBER=0xFFFF7A18,SUCCESS=0xFF2EE66B,WARNING=0xFFFFC400,DANGER=0xFFFF3B5C; // state colors, always paired with icon+label
+ TextView homeInfo;TextView homeStatus;Typeface poppins;Typeface font(){if(poppins==null){try{poppins=Typeface.createFromAsset(getAssets(),"fonts/poppins_regular.ttf");}catch(Exception e){poppins=Typeface.DEFAULT;}}return poppins;}
  SharedPreferences p;LinearLayout root,content,nav;String tab="Home";TextView status;ScrollView scrollView;ExecutorService ex=Executors.newSingleThreadExecutor();
  // Shared root state across tabs/rebuilds (static survives activity recreation; fresh process = not checked)
  static Boolean rootGranted=null;static String rootLabel="Root: not checked yet";
  java.util.List<Button> gatedBtns=new java.util.ArrayList<>();java.util.List<String> gatedBase=new java.util.ArrayList<>();java.util.List<Boolean> gatedExtra=new java.util.ArrayList<>();java.util.List<Integer> gatedStyle=new java.util.ArrayList<>();int showGen=0;
- void setRootState(Boolean granted,String label){rootGranted=granted;rootLabel=label;if(status!=null){status.setText(label);status.setTextColor(Boolean.TRUE.equals(granted)?0xFF69F0AE:Boolean.FALSE.equals(granted)?0xFFFF8A80:0xFFFFC107);}for(int i=0;i<gatedBtns.size();i++)applyGate(gatedBtns.get(i),gatedBase.get(i),gatedExtra.get(i),gatedStyle.get(i));}
+ void setRootState(Boolean granted,String label){rootGranted=granted;rootLabel=label;if(status!=null){int sc=Boolean.TRUE.equals(granted)?SUCCESS:Boolean.FALSE.equals(granted)?DANGER:WARNING;status.setText((Boolean.TRUE.equals(granted)?"● ":Boolean.FALSE.equals(granted)?"✗ ":"▲ ")+label);status.setTextColor(sc);GradientDrawable sd=new GradientDrawable();sd.setColor(blend(BG,sc,0.18f));sd.setCornerRadius(dp(12));sd.setStroke(dp(1),alpha(sc,0xAA));status.setBackground(sd);status.setContentDescription(label);}if(homeStatus!=null){homeStatus.setText(Boolean.TRUE.equals(granted)?"● Root granted":Boolean.FALSE.equals(granted)?"✗ Root not granted":"▲ Checking root…");homeStatus.setTextColor(Boolean.TRUE.equals(granted)?SUCCESS:Boolean.FALSE.equals(granted)?DANGER:WARNING);}for(int i=0;i<gatedBtns.size();i++)applyGate(gatedBtns.get(i),gatedBase.get(i),gatedExtra.get(i),gatedStyle.get(i));}
  // style: 0 secondary glass, 1 primary pink-violet gradient, 2 danger/disabled-action outline.
  // Disabled state must READ disabled: flat grey glass, no gradient, muted text, lock — custom
  // backgrounds ignore Android's disabled tint, so we swap the whole background here.
@@ -53,9 +55,9 @@ public class MainActivity extends Activity{
  static int alpha(int c,int a){return (a<<24)|(c&0xFFFFFF);}
  static int[] fadeSet(int mode,int acc,int acc2,int[] monet){
   switch(mode){
-   case 1:return new int[]{0xFFFF6BCE,0xFFA86BFF,0xFFE8B7FF};
+   case 1:return new int[]{0xFFFF4FD8,0xFF7C3AED,0xFF00E5CC};
    case 2:return new int[]{0xFF8B5CF6,0xFFEC4899,0xFF312E81};
-   case 3:return new int[]{0xFFFFC107,0xFFFF7043,0xFFEC407A};
+   case 3:return new int[]{WARNING,0xFFFF7043,0xFFEC407A};
    case 4:return new int[]{0xFF22D3EE,0xFF3B82F6,0xFF8B5CF6};
    case 5:return new int[]{0xFF34D399,0xFF22D3EE,0xFFA78BFA};
    case 6:return new int[]{0xFFF5F0FF,0xFF9E9E9E,0xFF3A3A3A};
@@ -97,7 +99,7 @@ public class MainActivity extends Activity{
    strip.setShader(new LinearGradient(off,0,off+W*2,0,cols,null,Shader.TileMode.CLAMP));
    cv.drawRect(0,0,W,dp(3),strip);
    Paint line=new Paint();line.setColor(alpha(pal[0],0x55));cv.drawRect(dp(18),H-dp(1),W-dp(18),H,line);}}
- void startFade(){stopFade();if(fadeView==null||!p.getBoolean("fancy_fade",true))return;
+ void startFade(){stopFade();if(fadeView==null||!p.getBoolean("fancy_fade",true)||p.getBoolean("reduce_motion",false))return;try{if(android.provider.Settings.Global.getFloat(getContentResolver(),android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,1f)==0f)return;}catch(Exception ignored){}
   fadeAnim=ValueAnimator.ofFloat(0f,1f);fadeAnim.setDuration(9000);fadeAnim.setRepeatCount(ValueAnimator.INFINITE);
   fadeAnim.setInterpolator(new android.view.animation.LinearInterpolator());
   fadeAnim.addUpdateListener(a->{fadeView.phase=(float)a.getAnimatedValue();fadeView.invalidate();});fadeAnim.start();}
@@ -110,7 +112,7 @@ public class MainActivity extends Activity{
  GradientDrawable gradBg(int r){int[]f=activeFade();GradientDrawable g=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,new int[]{f[0],f[1]});g.setCornerRadius(dp(r));g.setStroke(dp(1),0x55FFFFFF);return g;}
  // name, bg, card, accent, accent2, muted
  String[][] THEMES={
-  {"Sleek","#000000","#120A24","#FF6BCE","#A86BFF","#E8B7FF"},
+  {"Sleek Neon","#000000","#120A24","#FF4FD8","#7C3AED","#C4B5FD"},
   {"Phantom Violet","#000000","#120A24","#8B5CF6","#EC4899","#B8A8D8"},
   {"Cyber Mask","#000000","#08131A","#22D3EE","#EC407A","#A8C8D8"},
   {"Mono AMOLED","#000000","#0A0A0A","#F5F0FF","#9E9E9E","#B8B8B8"},
@@ -147,7 +149,7 @@ public class MainActivity extends Activity{
  void styleSwitch(Switch s){try{int[][] st={{android.R.attr.state_checked},{-android.R.attr.state_checked}};
   s.setThumbTintList(new android.content.res.ColorStateList(st,new int[]{PINK,0xFF8E84A8}));
   s.setTrackTintList(new android.content.res.ColorStateList(st,new int[]{alpha(ACC,0x88),0xFF2A2138}));}catch(Exception ignored){}}
- TextView tv(String s,int sz,int col,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(sz);t.setTextColor(col);t.setTypeface(font());t.setPadding(dp(2),dp(2),dp(2),dp(2));t.setLineSpacing(dp(2),1.05f);return t;}
+ TextView tv(String s,int sz,int col,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(sz*(p!=null&&p.getBoolean("large_text",false)?1.15f:1f));t.setTextColor(col);t.setTypeface(font());if(bold)t.getPaint().setFakeBoldText(true);t.setPadding(dp(2),dp(2),dp(2),dp(2));t.setLineSpacing(dp(2),1.05f);return t;}
  Button btn(String s,boolean primary){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setTextSize(15);b.setTypeface(font());b.setTextColor(primary?Color.WHITE:TXT);b.setBackground(primary?gradBg(20):cardBg(20));b.setPadding(dp(16),dp(12),dp(16),dp(12));b.setMinHeight(dp(52));LinearLayout.LayoutParams l=new LinearLayout.LayoutParams(-1,-2);l.setMargins(0,dp(4),0,dp(4));b.setLayoutParams(l);return b;}
  LinearLayout card(){LinearLayout c=new LinearLayout(this);c.setOrientation(1);c.setBackground(cardBg(24));c.setPadding(dp(20),dp(18),dp(20),dp(18));LinearLayout.LayoutParams l=new LinearLayout.LayoutParams(-1,-2);l.setMargins(dp(16),dp(6),dp(16),dp(6));c.setLayoutParams(l);return c;}
  void build(){stopFade();root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(BG);
@@ -155,7 +157,7 @@ public class MainActivity extends Activity{
   hero.addView(fadeView,new FrameLayout.LayoutParams(-1,dp(132)));
   LinearLayout head=new LinearLayout(this);head.setOrientation(1);head.setMinimumHeight(dp(132));head.setPadding(dp(20),dp(18),dp(20),dp(12));
   LinearLayout titleRow=new LinearLayout(this);titleRow.setGravity(Gravity.CENTER_VERTICAL);TextView heart=tv(" ♥",14,PINK,true);titleRow.addView(tv("🦊 ",22,TXT,false));titleRow.addView(tv("SleekGisk",26,TXT,true));titleRow.addView(heart);head.addView(titleRow);TextView sub=tv("Root manager  •  v"+versionName(),14,MUT,false);sub.setTypeface(font());head.addView(sub);
-  status=tv(rootLabel,13,Boolean.TRUE.equals(rootGranted)?0xFF69F0AE:Boolean.FALSE.equals(rootGranted)?0xFFFF8A80:0xFFFFC107,true);status.setBackground(bg(0x66000000,12));status.setShadowLayer(dp(2),0,dp(1),0xFF000000);LinearLayout.LayoutParams slp=new LinearLayout.LayoutParams(-2,-2);slp.setMargins(0,dp(6),0,dp(2));status.setLayoutParams(slp);head.addView(status);
+  status=tv(rootLabel,13,Boolean.TRUE.equals(rootGranted)?SUCCESS:Boolean.FALSE.equals(rootGranted)?0xFFFF8A80:WARNING,true);status.setBackground(bg(0x66000000,12));status.setShadowLayer(dp(2),0,dp(1),0xFF000000);LinearLayout.LayoutParams slp=new LinearLayout.LayoutParams(-2,-2);slp.setMargins(0,dp(6),0,dp(2));status.setLayoutParams(slp);head.addView(status);
   LinearLayout sw=new LinearLayout(this);sw.setPadding(dp(2),dp(8),dp(2),dp(0));sw.setGravity(Gravity.CENTER_VERTICAL);
   for(int c:activeFade()){View dot=new View(this);GradientDrawable gd=new GradientDrawable();gd.setShape(GradientDrawable.OVAL);gd.setColor(c);gd.setStroke(dp(1),0x66FFFFFF);dot.setBackground(gd);
    LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(10),dp(10));lp.setMargins(dp(2),0,dp(2),0);sw.addView(dot,lp);}
@@ -166,11 +168,19 @@ public class MainActivity extends Activity{
   LinearLayout.LayoutParams navLp=new LinearLayout.LayoutParams(-1,-2);navLp.setMargins(dp(12),dp(4),dp(12),dp(12));nav.setLayoutParams(navLp);
   String[][] tabs={{"⌂","Home"},{"▤","Modules"},{"◎","Repos"},{"⚿","Superuser"},{"›_","Terminal"},{"⚙","Settings"},{"▦","Misc"}};
   boolean narrow=getResources().getDisplayMetrics().widthPixels<dp(380);
-  for(String[] t:tabs){Button b=new Button(this);b.setText(narrow?t[0]:t[0]+"\n"+t[1]);b.setTag(t[1]);b.setAllCaps(false);b.setTypeface(font());b.setTextSize(narrow?16:11);b.setTextColor(MUT);b.setBackground(bg(0x00000000,18));b.setPadding(dp(2),dp(6),dp(2),dp(6));b.setMinHeight(dp(54));b.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));b.setOnClickListener(v->show(t[1]));nav.addView(b);}
+  for(String[] t:tabs){Button b=new Button(this);b.setText(narrow?t[0]:t[0]+"\n"+t[1]);b.setTag(t[1]);b.setAllCaps(false);b.setTypeface(font());b.setTextSize(narrow?16:11);b.setTextColor(MUT);b.setBackground(bg(0x00000000,18));b.setPadding(dp(2),dp(6),dp(2),dp(6));b.setMinHeight(dp(54));b.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));b.setContentDescription(t[1]+" tab");b.setOnClickListener(v->show(t[1]));nav.addView(b);}
   root.addView(nav);setContentView(root);}
  void show(String t){tab=t;showGen++;gatedBtns.clear();gatedBase.clear();gatedExtra.clear();gatedStyle.clear();content.removeAllViews();for(int i=0;i<nav.getChildCount();i++){Button b=(Button)nav.getChildAt(i);boolean sel=t.equals(b.getTag());b.setBackground(sel?gradBg(18):bg(0x00000000,18));b.setTextColor(sel?Color.WHITE:MUT);}
   if(t.equals("Home"))home();else if(t.equals("Misc"))device();else if(t.equals("Modules"))modules();else if(t.equals("Repos"))repos();else if(t.equals("Superuser"))superuser();else if(t.equals("Terminal"))terminal();else settings();}
- void home(){LinearLayout c=card();c.addView(tv("Magisk",20,TXT,true));TextView info=tv("Checking…",14,MUT,false);homeInfo=info;c.addView(info);
+
+ void logEvent(String e){String old=p.getString("timeline","");String ts=new java.text.SimpleDateFormat("MMM d HH:mm",java.util.Locale.US).format(new java.util.Date());String nw=ts+"  "+e+(old.isEmpty()?"":"\n"+old);String[] ls=nw.split("\n");if(ls.length>8)nw=String.join("\n",java.util.Arrays.copyOf(ls,8));p.edit().putString("timeline",nw).apply();}
+ LinearLayout toggleRow(String label,String key,boolean def){LinearLayout r=new LinearLayout(this);r.setGravity(Gravity.CENTER_VERTICAL);r.addView(tv(label,14,TXT,false),new LinearLayout.LayoutParams(0,-2,1));Switch sw=new Switch(this);styleSwitch(sw);sw.setContentDescription(label);sw.setChecked(p.getBoolean(key,def));sw.setOnCheckedChangeListener((v,chk)->p.edit().putBoolean(key,chk).apply());r.addView(sw);return r;}
+ // Risk heuristic, explained in UI: scripts/webroot = more surface, pending remove = highest attention
+ LinearLayout riskMeter(boolean dis,boolean pend,boolean action,boolean webui){int score=pend?3:(action&&webui)?3:(action||webui)?2:1;String lab=score==3?"▲ Risk: High":score==2?"▲ Risk: Medium":"● Risk: Low";int col=score==3?DANGER:score==2?EMBER:TEAL;LinearLayout r=new LinearLayout(this);r.setGravity(Gravity.CENTER_VERTICAL);r.setPadding(0,dp(6),0,dp(2));r.addView(tv(lab+"  ",12,col,true));for(int i=0;i<3;i++){View seg=new View(this);GradientDrawable gd=new GradientDrawable();gd.setColor(i<score?col:0xFF2A2138);gd.setCornerRadius(dp(4));seg.setBackground(gd);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(36),dp(8));lp.setMargins(dp(2),0,dp(2),0);r.addView(seg,lp);}r.setContentDescription(lab);return r;}
+ LinearLayout stepper(String[] steps,int active){LinearLayout r=new LinearLayout(this);r.setPadding(0,dp(8),0,dp(4));for(int i=0;i<steps.length;i++){LinearLayout col=new LinearLayout(this);col.setOrientation(1);col.setGravity(Gravity.CENTER_HORIZONTAL);TextView dot=tv(i<active?"✓":String.valueOf(i+1),13,i<=active?Color.WHITE:MUT,true);dot.setGravity(Gravity.CENTER);GradientDrawable gd=new GradientDrawable();gd.setShape(GradientDrawable.OVAL);if(i<=active){gd.setColors(new int[]{PINK,ACC});}else gd.setColor(0xFF2A2138);gd.setStroke(dp(1),0x66FFFFFF);dot.setBackground(gd);col.addView(dot,new LinearLayout.LayoutParams(dp(30),dp(30)));TextView lb=tv(steps[i],11,i==active?TXT:MUT,i==active);lb.setGravity(Gravity.CENTER);col.addView(lb);r.addView(col,new LinearLayout.LayoutParams(0,-2,1));if(i<steps.length-1){View line=new View(this);line.setBackgroundColor(i<active?TEAL:0xFF2A2138);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(2),1);lp.setMargins(0,dp(15),0,0);r.addView(line,lp);}}return r;}
+ void home(){LinearLayout hero=card();homeStatus=tv(Boolean.TRUE.equals(rootGranted)?"● Root granted":Boolean.FALSE.equals(rootGranted)?"✗ Root not granted":"▲ Checking root…",24,Boolean.TRUE.equals(rootGranted)?SUCCESS:Boolean.FALSE.equals(rootGranted)?DANGER:WARNING,true);hero.addView(homeStatus);hero.addView(tv(Build.BRAND+" "+Build.MODEL+"  •  Android "+Build.VERSION.RELEASE+"  •  "+(Build.SUPPORTED_ABIS.length>0?Build.SUPPORTED_ABIS[0]:""),13,MUT,false));hero.addView(tv("Quick toggles",15,TXT,true));hero.addView(toggleRow("Auto-request su on open","auto_su",true));hero.addView(toggleRow("Confirm before root actions","confirm",true));content.addView(hero);
+  LinearLayout tl=card();tl.addView(tv("Recent changes",16,TXT,true));String hist=p.getString("timeline","");tl.addView(tv(hist.isEmpty()?"No changes yet — module toggles, installs and removals land here.":hist,13,MUT,false));content.addView(tl);
+  LinearLayout c=card();c.addView(tv("Magisk",20,TXT,true));TextView info=tv("Checking…",14,MUT,false);homeInfo=info;c.addView(info);
   Button check=btn("Check root / Magisk",true);check.setOnClickListener(v->requestSu());c.addView(check);content.addView(c);
   info.setText(p.getBoolean("auto_su",true)?"Requesting su… (auto on open — toggle in Settings)":"Tap Check root when ready.");
   LinearLayout r=card();r.addView(tv("Reboot",18,TXT,true));String[][] opts={{"Reboot","reboot"},{"Recovery","reboot recovery"},{"Bootloader","reboot bootloader"},{"Safe mode note",""}};
@@ -178,7 +188,7 @@ public class MainActivity extends Activity{
   LinearLayout inf=card();inf.addView(tv("Install / patch",18,TXT,true));inf.addView(tv("Patching stays in official Magisk. Module ZIPs install from Modules.",14,MUT,false));content.addView(inf);
   LinearLayout lg=card();lg.addView(tv("Logs",18,TXT,true));TextView lv=tv("Tap load",13,MUT,false);Button lb=gate(btn("Load Magisk log tail",false));lb.setOnClickListener(v->run("tail -n 60 /data/adb/magisk.log 2>/dev/null || tail -n 60 /cache/magisk.log 2>/dev/null || echo No readable log",o->lv.setText(o)));lg.addView(lb);lg.addView(lv);content.addView(lg);
   LinearLayout a=card();a.addView(tv("About / credit",18,TXT,true));a.addView(tv("Inspired by Magisk (topjohnwu, GPL-3.0). Original code/art. Keep official Magisk for patching + policy.",14,MUT,false));content.addView(a);content.addView(migrationCard());}
- void modules(){LinearLayout top=card();top.addView(tv("Modules",20,TXT,true));top.addView(tv("/data/adb/modules — changes apply after reboot.",13,MUT,false));
+ void modules(){LinearLayout top=card();top.addView(tv("Modules",20,TXT,true));top.addView(tv("/data/adb/modules — changes apply after reboot.",13,MUT,false));top.addView(stepper(new String[]{"Pick ZIP","Verify","Install","Reboot"},0));top.addView(tv("Risk meter: Low = plain module · Medium = action.sh or WebUI · High = both, or pending removal.",12,MUT,false));
   Button inst=gateP(btn("Install module ZIP",true));inst.setOnClickListener(v->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("*/*");i.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"application/zip","application/octet-stream"});i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,42);});top.addView(inst);
   Button ref=btn("Refresh",false);ref.setOnClickListener(v->show("Modules"));top.addView(ref);content.addView(top);
   TextView load=tv("Loading modules (needs root grant)…",14,MUT,false);content.addView(load);
@@ -191,13 +201,13 @@ public class MainActivity extends Activity{
     LinearLayout c=card();
     LinearLayout titleRow=new LinearLayout(this);titleRow.setGravity(Gravity.CENTER_VERTICAL);
     TextView nameTv=tv(m.getOrDefault("name",id),18,dis?MUT:TXT,true);titleRow.addView(nameTv,new LinearLayout.LayoutParams(0,-2,1));
-    titleRow.addView(chip(dis?"✗ DISABLED":"✓ ENABLED",dis?PINK:0xFF69F0AE));c.addView(titleRow);
-    if(pendRemove){LinearLayout pr=new LinearLayout(this);pr.setPadding(0,dp(6),0,0);pr.addView(chip("REMOVE ON REBOOT",0xFFFFC107));c.addView(pr);}
+    titleRow.addView(chip(dis?"✗ DISABLED":"✓ ENABLED",dis?PINK:SUCCESS));c.addView(titleRow);
+    if(pendRemove){LinearLayout pr=new LinearLayout(this);pr.setPadding(0,dp(6),0,0);pr.addView(chip("REMOVE ON REBOOT",WARNING));c.addView(pr);}
     c.addView(tv(id+"  •  "+m.getOrDefault("version","")+"  •  "+m.getOrDefault("author",""),13,MUT,false));
-    TextView descTv=tv(m.getOrDefault("description",""),14,MUT,false);if(dis)descTv.setAlpha(0.55f);c.addView(descTv);
+    TextView descTv=tv(m.getOrDefault("description",""),14,MUT,false);if(dis)descTv.setAlpha(0.55f);c.addView(descTv);c.addView(riskMeter(dis,pendRemove,"yes".equals(m.get("action"))||block.contains("action=yes"),"yes".equals(m.get("webui"))||block.contains("webui=yes")));
     LinearLayout row=new LinearLayout(this);boolean idOk=id.matches("[A-Za-z0-9._-]+");
-    Button tog=gate(btn(dis?"Enable":"Disable",dis),idOk,dis?1:2);tog.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));tog.setOnClickListener(v->confirm((dis?"Enable ":"Disable ")+id+"?","Takes effect after reboot.",()->run(dis?"rm -f '/data/adb/modules/"+id+"/disable'":"touch '/data/adb/modules/"+id+"/disable'",x->show("Modules"))));row.addView(tog);
-    Button rem=gateD(btn("Remove",false),idOk);rem.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));rem.setOnClickListener(v->confirm("Remove "+id+"?","Marks module for removal on reboot (Magisk remove flag). No undo here after reboot.",()->run("touch '/data/adb/modules/"+id+"/remove'",x->show("Modules"))));row.addView(rem);if("yes".equals(m.get("action"))||block.contains("action=yes")){Button act=gate(btn("▶ Action",false),idOk);act.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));act.setOnClickListener(v->confirm("Run action.sh for "+id+"?","Runs module action script as root, output shown.",()->run("sh '/data/adb/modules/"+id+"/action.sh'",x->toast(x.length()>400?x.substring(0,400):x))));row.addView(act);}
+    Button tog=gate(btn(dis?"Enable":"Disable",dis),idOk,dis?1:2);tog.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));tog.setOnClickListener(v->confirm((dis?"Enable ":"Disable ")+id+"?","Takes effect after reboot.",()->run(dis?"rm -f '/data/adb/modules/"+id+"/disable'":"touch '/data/adb/modules/"+id+"/disable'",x->{logEvent((dis?"Enabled ":"Disabled ")+id+" (after reboot)");show("Modules");})));row.addView(tog);
+    Button rem=gateD(btn("Remove",false),idOk);rem.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));rem.setOnClickListener(v->confirm("Remove "+id+"?","Marks module for removal on reboot (Magisk remove flag). No undo here after reboot.",()->run("touch '/data/adb/modules/"+id+"/remove'",x->{logEvent("Marked "+id+" for removal on reboot");show("Modules");})));row.addView(rem);if("yes".equals(m.get("action"))||block.contains("action=yes")){Button act=gate(btn("▶ Action",false),idOk);act.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));act.setOnClickListener(v->confirm("Run action.sh for "+id+"?","Runs module action script as root, output shown.",()->run("sh '/data/adb/modules/"+id+"/action.sh'",x->toast(x.length()>400?x.substring(0,400):x))));row.addView(act);}
     if("yes".equals(m.get("webui"))||block.contains("webui=yes"))c.addView(tv("WebUI available in KernelSU/APatch/MMRL managers (webroot/)",12,MUT,false));
     if(!idOk)c.addView(tv("Unusual module id - actions disabled for safety.",13,PINK,false));c.addView(row);content.addView(c);}});}
 
@@ -289,7 +299,7 @@ public class MainActivity extends Activity{
  int suFilter=0;java.util.List<String[]> suPolicies=new java.util.ArrayList<>();
  String appLabel(String pkg,int uid){try{return getPackageManager().getApplicationLabel(getPackageManager().getApplicationInfo(pkg,0)).toString();}catch(Exception e){}
   if(uid>=0){try{String[] ps=getPackageManager().getPackagesForUid(uid);if(ps!=null&&ps.length>0)return ps[0];}catch(Exception e){}}return pkg;}
- TextView chip(String text,int col){TextView t=tv(text,12,col,true);t.setBackground(bg(blend(BG,col,0.22f),12));t.setPadding(dp(10),dp(4),dp(10),dp(4));return t;}
+ TextView chip(String text,int col){TextView t=tv(text,12,col,true);GradientDrawable cd=new GradientDrawable();cd.setColor(blend(BG,col,0.22f));cd.setCornerRadius(dp(12));cd.setStroke(dp(1),alpha(col,0x88));t.setBackground(cd);t.setPadding(dp(10),dp(4),dp(10),dp(4));return t;}
  void superuser(){final int gen=showGen;
   LinearLayout head=card();head.addView(tv("Superuser",20,TXT,true));
   head.addView(tv("Who has root, who got told no. Grant/revoke stays in official Magisk — this list is read-only, no fake switches.",13,MUT,false));
@@ -338,7 +348,7 @@ public class MainActivity extends Activity{
     suPolicies=parsePolicies(polPart);
     int allowed=0,denied=0;for(String[] r:suPolicies){if("1".equals(r[2]))allowed++;else denied++;}
     chips.removeAllViews();
-    chips.addView(chip("✓ "+allowed+" allowed",0xFF69F0AE));
+    chips.addView(chip("✓ "+allowed+" allowed",SUCCESS));
     TextView sp=tv("  ",12,MUT,false);chips.addView(sp);chips.addView(chip("✗ "+denied+" denied",PINK));
     if(suPolicies.isEmpty()){polList.removeAllViews();
      polList.addView(tv(looksLikeSuFailure(o)||!o.contains("__SLEEK_DONE__")?"No readable policies — grant SleekGisk root in Magisk, then Refresh.":"No policies yet. Apps that ask for root will show up here after you decide in Magisk.",14,MUT,false));}
@@ -355,7 +365,7 @@ public class MainActivity extends Activity{
    mid.addView(tv(label,16,TXT,true));mid.addView(tv(pkg+"  •  uid "+r[0],12,MUT,false));
    row.addView(mid,new LinearLayout.LayoutParams(0,-2,1));
    LinearLayout right=new LinearLayout(this);right.setOrientation(1);right.setGravity(Gravity.END);
-   right.addView(chip(allow?"✓ Allowed":"✗ Denied",allow?0xFF69F0AE:PINK));
+   right.addView(chip(allow?"✓ Allowed":"✗ Denied",allow?SUCCESS:PINK));
    right.addView(tv(untilLabel(r[3]),11,MUT,false));row.addView(right);
    list.addView(row);
    View div=new View(this);div.setBackgroundColor(alpha(ACC,0x33));list.addView(div,new LinearLayout.LayoutParams(-1,dp(1)));}
@@ -390,7 +400,7 @@ public class MainActivity extends Activity{
     mid.addView(tv(appLabel("",uid),15,TXT,true));
     mid.addView(tv((c[1].isEmpty()?"su":c[1])+(when.isEmpty()?"":"  •  "+when),12,MUT,false));
     row.addView(mid,new LinearLayout.LayoutParams(0,-2,1));
-    row.addView(chip(granted?"✓ granted":"✗ denied",granted?0xFF69F0AE:PINK));list.addView(row);}
+    row.addView(chip(granted?"✓ granted":"✗ denied",granted?SUCCESS:PINK));list.addView(row);}
    return;}
   // Fallback: Sleek prompt log
   String log=p.getString("su_log","");
@@ -404,7 +414,7 @@ public class MainActivity extends Activity{
    mid.addView(tv(appLabel(pkg,-1),15,TXT,true));mid.addView(tv(pkg+(when.isEmpty()?"":"  •  "+when),12,MUT,false));
    row.addView(mid,new LinearLayout.LayoutParams(0,-2,1));
    boolean granted=dec.startsWith("once")||dec.equals("always")||dec.equals("roast_grant");
-   row.addView(chip(granted?"✓ "+dec:"✗ "+dec,granted?0xFF69F0AE:PINK));list.addView(row);}}
+   row.addView(chip(granted?"✓ "+dec:"✗ "+dec,granted?SUCCESS:PINK));list.addView(row);}}
  void terminal(){LinearLayout c=card();c.addView(tv("Terminal",20,TXT,true));
   c.addView(tv("Root shell, one command at a time.",13,MUT,false));
   EditText cmd=new EditText(this);cmd.setHint("id; magisk -v");cmd.setTextColor(TXT);cmd.setTypeface(Typeface.MONOSPACE);styleInput(cmd);c.addView(cmd);
@@ -441,10 +451,13 @@ public class MainActivity extends Activity{
   c.addView(tv("Confirm before root actions",16,TXT,true));Switch sw=new Switch(this);styleSwitch(sw);sw.setText("Always confirm");sw.setTextColor(TXT);sw.setTypeface(font());sw.setChecked(p.getBoolean("confirm",true));sw.setOnCheckedChangeListener((v,chk)->p.edit().putBoolean("confirm",chk).apply());c.addView(sw);
   c.addView(tv("Auto-request su on open",16,TXT,true));Switch as=new Switch(this);styleSwitch(as);as.setText("Grab su each time SleekGisk opens");as.setTextColor(TXT);as.setTypeface(font());as.setChecked(p.getBoolean("auto_su",true));as.setOnCheckedChangeListener((v,chk)->p.edit().putBoolean("auto_su",chk).apply());c.addView(as);
   c.addView(tv("Superuser popup",16,TXT,true));Switch sp=new Switch(this);styleSwitch(sp);sp.setText("Enable Sleek su prompt UI");sp.setTextColor(TXT);sp.setTypeface(font());sp.setChecked(p.getBoolean("su_popup",true));sp.setOnCheckedChangeListener((v,chk)->p.edit().putBoolean("su_popup",chk).apply());c.addView(sp);c.addView(tv("Test it in Superuser. Magisk owns real su interception.",13,MUT,false));
+  content.addView(c);c=card();c.addView(tv("Accessibility",16,TXT,true));c.addView(tv("State is never color alone — every status also has an icon + label. Contrast: white/lavender on AMOLED black (WCAG AA).",13,MUT,false));
+  Switch rm=new Switch(this);styleSwitch(rm);rm.setText("Reduce motion (stops banner animation)");rm.setTextColor(TXT);rm.setTypeface(font());rm.setChecked(p.getBoolean("reduce_motion",false));rm.setOnCheckedChangeListener((v,chk)->{p.edit().putBoolean("reduce_motion",chk).apply();rebuildPreservingScroll("Settings");});c.addView(rm);
+  Switch lt=new Switch(this);styleSwitch(lt);lt.setText("Larger text (+15%)");lt.setTextColor(TXT);lt.setTypeface(font());lt.setChecked(p.getBoolean("large_text",false));lt.setOnCheckedChangeListener((v,chk)->{p.edit().putBoolean("large_text",chk).apply();rebuildPreservingScroll("Settings");});c.addView(lt);
   content.addView(c);}
  protected void onActivityResult(int req,int res,Intent data){super.onActivityResult(req,res,data);if(req!=42||res!=RESULT_OK||data==null)return;Uri u=data.getData();if(u==null){toast("No file picked");return;}
   confirm("Install module?","Runs: magisk --install-module <picked zip>. Reboot after.",()->ex.execute(()->{try{File f=new File(getCacheDir(),"module.zip");try(InputStream in=getContentResolver().openInputStream(u);OutputStream out=new FileOutputStream(f)){if(in==null)throw new IOException("Cannot open picked file");byte[]buf=new byte[8192];int n;while((n=in.read(buf))>0)out.write(buf,0,n);}if(f.length()==0)throw new IOException("Picked file is empty");
-   String o=execRoot("magisk --install-module '"+f.getAbsolutePath()+"'",120);f.delete();runOnUiThread(()->{toast(o.length()>300?o.substring(0,300):o);show("Modules");});}catch(Exception e){runOnUiThread(()->toast("Install failed: "+e.getMessage()));}}));}
+   String o=execRoot("magisk --install-module '"+f.getAbsolutePath()+"'",120);f.delete();runOnUiThread(()->{logEvent("Module ZIP install attempted");toast(o.length()>300?o.substring(0,300):o);show("Modules");});}catch(Exception e){runOnUiThread(()->toast("Install failed: "+e.getMessage()));}}));}
  interface Act{void go();}
  void confirm(String title,String msg,Act a){if(!p.getBoolean("confirm",true)){a.go();return;}new AlertDialog.Builder(this).setTitle(title).setMessage(msg).setPositiveButton("Do it",(d,w)->a.go()).setNegativeButton("Cancel",null).show();}
  void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
