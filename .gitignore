@@ -1,0 +1,30 @@
+# Build output
+build/
+**/build/
+dist/
+*.apk
+*.aab
+*.class
+*.dex
+*.idsig
+# Signing / secrets — never commit
+*.keystore
+*.jks
+.env
+.env.*
+!.env.example
+# Python
+__pycache__/
+*.pyc
+.venv/
+# Runtime data
+data/
+uploads/
+sleek-images-data/
+*.bak
+*.bak-*
+backup*/
+# Misc
+.DS_Store
+*.zip
+*.log
