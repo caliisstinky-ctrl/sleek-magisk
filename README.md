@@ -1,4 +1,4 @@
-# SleekGisk v0.5.4 (formerly Sleek Magisk; package com.sleekmagisk.app unchanged, installs-over)
+# SleekGisk v0.5.5 (formerly Sleek Magisk; package com.sleekmagisk.app unchanged, installs-over)
 Original companion redesign inspired by Magisk (topjohnwu, GPL-3.0, github.com/topjohnwu/Magisk). No Magisk code/assets copied; not a replacement for official Magisk (patching/policy/core settings stay there).
 Phantom Violet AMOLED. Home root/Magisk detect, reboot options; Modules list/enable/disable/remove-flag/install ZIP via `magisk --install-module`; Superuser log view + honest policy note; Settings themes + confirm toggle.
 No hide-root/DenyList/integrity/HMA/keybox bypass.
@@ -71,3 +71,6 @@ already-allowed app in Sleek prompt gets roast toast, no prompt; new granted
 calls in Magisk log while on tab also roasted (toggle + preview in Superuser).
 Honest: daemon owns interception, no roast over other apps. Read-only policies.
 Same package/signer, installs-over v0.5.3, no INTERNET. Nothing flashed.
+
+## v0.5.5 Kitsune theme + module disabled state + auto-su (Dec 31 2026)
+Kitsune Sleek glass throughout (Hub tokens, gradient cards radius-24, floating dock, themed inputs/switches/dialogs/su popup). Gated buttons visibly grey out (flat grey + lock, no gradient) when root/id gate is off; disabled modules chip + dim + Enable primary, Disable/Remove danger outline, pending-remove chip; state= parsing fixed for module.prop missing trailing newline. Auto-requests su on every open (Settings toggle, default on). Same package/signer, installs-over v0.5.4, no INTERNET. Nothing flashed.

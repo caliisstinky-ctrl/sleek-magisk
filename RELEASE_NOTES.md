@@ -1,5 +1,24 @@
 # SleekGisk release notes
 
+## v0.5.5 — Kitsune theme throughout, module disabled state, auto-su (Dec 31, 2026)
+- Kitsune Sleek theme copied across the whole app (same tokens as Sleek Hub):
+  AMOLED black, violet-glass card gradient (#1A0B26 -> #0D0618 family, derived
+  per theme/Monet), radius-24 cards, lavender hairlines, pink->violet primary
+  buttons, floating glass dock nav with gradient selected tab, glass inputs,
+  pink switches, themed dialogs, su popup on the same card gradient.
+- Module buttons now show disabled state for real: gated buttons swap to flat
+  grey glass with muted text + lock when root/id gate is off (custom backgrounds
+  ignored Android's disabled tint, so the gradient stayed pink and looked live).
+  Disabled modules get a DISABLED chip, dimmed name/description, Enable as the
+  primary gradient action; Disable/Remove are pink-outline danger actions;
+  pending-remove chip added. State parsing fixed: module.prop without a
+  trailing newline could glue state=disabled onto its last line and hide it.
+- Auto-grab su each open: SleekGisk requests su on launch and fills root state
+  (Settings > Behavior toggle, default on). Already-granted = silent check;
+  not granted = Magisk prompt on open.
+- Same package/signer, installs-over v0.5.4, settings kept, no INTERNET.
+  Nothing flashed; on-device verdict pending.
+
 ## v0.5.4 — Superuser redo + roast (Dec 31, 2026)
 - Superuser tab rebuilt: summary chips (allowed/denied counts), All/Allowed/Denied
   filter, real policy rows (app icon, name, package, uid, Allowed/Denied chip,

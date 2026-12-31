@@ -12,11 +12,11 @@ public class SuRequestActivity extends Activity{
    if(p.getBoolean("su_roast",true))Toast.makeText(this,"\uD83D\uDD25 "+MainActivity.roastLine(label,count,(int)(System.currentTimeMillis()/1000)),Toast.LENGTH_LONG).show();
    decided=true;String log=System.currentTimeMillis()+" "+pkg+" uid="+uid+" roast_grant\n"+prev;if(log.length()>8000)log=log.substring(0,8000);
    p.edit().putString("su_log",log).apply();finish();return;}
-  int pink=p.getInt("ui_fade0",0xFFFF6BCE),violet=p.getInt("ui_fade1",0xFFA86BFF),lav=p.getInt("ui_mut",0xFFE8B7FF);int cardC=p.getInt("ui_card",0xFF120A24);
+  int pink=p.getInt("ui_fade0",0xFFFF6BCE),violet=p.getInt("ui_fade1",0xFFA86BFF),lav=p.getInt("ui_mut",0xFFE8B7FF);int cardC=p.getInt("ui_card1",0xFF1A0B26),cardC2=p.getInt("ui_card2",0xFF0D0618);
   FrameLayout frame=new FrameLayout(this);frame.setBackgroundColor(0x332A1450);ScrollView sv=new ScrollView(this);
   LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setGravity(Gravity.CENTER);root.setPadding(dp(18),dp(18),dp(18),dp(18));sv.setFillViewport(true);sv.addView(root);frame.addView(sv,new FrameLayout.LayoutParams(-1,-1));
   LinearLayout card=new LinearLayout(this);card.setOrientation(1);card.setPadding(dp(22),dp(20),dp(22),dp(20));
-  GradientDrawable cg=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{cardC,0xFF0D0618});
+  GradientDrawable cg=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{cardC,cardC2});
   cg.setCornerRadius(dp(24));cg.setStroke(dp(1),(pink&0xFFFFFF)|0x66000000);card.setBackground(cg);card.setElevation(dp(18));
   int maxW=Math.min(getResources().getDisplayMetrics().widthPixels-dp(36),dp(420));
   LinearLayout.LayoutParams cl=new LinearLayout.LayoutParams(maxW,-2);cl.gravity=Gravity.CENTER;root.addView(card,cl);
