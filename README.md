@@ -1,4 +1,4 @@
-# SleekGisk v0.5.2 (formerly Sleek Magisk; package com.sleekmagisk.app unchanged, installs-over)
+# SleekGisk v0.5.4 (formerly Sleek Magisk; package com.sleekmagisk.app unchanged, installs-over)
 Original companion redesign inspired by Magisk (topjohnwu, GPL-3.0, github.com/topjohnwu/Magisk). No Magisk code/assets copied; not a replacement for official Magisk (patching/policy/core settings stay there).
 Phantom Violet AMOLED. Home root/Magisk detect, reboot options; Modules list/enable/disable/remove-flag/install ZIP via `magisk --install-module`; Superuser log view + honest policy note; Settings themes + confirm toggle.
 No hide-root/DenyList/integrity/HMA/keybox bypass.
@@ -62,3 +62,12 @@ Ocean/Aurora/Mono/Monet) with gradient previews, 6 animated banners
 labels/source lines, long notes). Header version now reads the real version.
 Poppins Regular default, clean Sleek theme. Same package/signer,
 installs-over v0.5.1, no INTERNET/permissions. Nothing flashed.
+
+## v0.5.4 Superuser redo + roast (Dec 31 2026)
+Superuser tab: summary chips, All/Allowed/Denied filter, parsed policy rows
+(icon/name/package/uid/chip/until), recent su calls from Magisk logs table
+(fallback Sleek prompt log), collapsed raw log tail. Roast repeat su calls:
+already-allowed app in Sleek prompt gets roast toast, no prompt; new granted
+calls in Magisk log while on tab also roasted (toggle + preview in Superuser).
+Honest: daemon owns interception, no roast over other apps. Read-only policies.
+Same package/signer, installs-over v0.5.3, no INTERNET. Nothing flashed.

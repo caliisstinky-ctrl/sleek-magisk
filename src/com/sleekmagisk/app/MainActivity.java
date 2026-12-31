@@ -14,6 +14,26 @@ public class MainActivity extends Activity{
  static boolean looksLikeSuFailure(String o){if(o==null)return true;String t=o.trim();return t.isEmpty()||t.startsWith("su failed")||t.contains("Cannot run program")||t.contains("error=2")||t.contains("Permission denied")||t.startsWith("Timed out");}
  static java.util.List<String> moduleBlocks(String o){java.util.List<String>out=new java.util.ArrayList<>();if(o==null||!o.contains("==="))return out;for(String block:o.split("===")){if(block.trim().isEmpty())continue;String[]lines=block.trim().split("\n");String id=lines[0].trim();if(!id.matches("[A-Za-z0-9._-]+"))continue;boolean hasProp=false;for(String l:lines)if(l.startsWith("name=")||l.startsWith("version=")||l.startsWith("state="))hasProp=true;if(hasProp)out.add(block);}return out;}
  static String compatWhy(boolean okApi,boolean okBrand,boolean okArch,boolean okRoot){if(okApi&&okBrand&&okArch&&okRoot)return "Compatible with this phone (local check)";StringBuilder b=new StringBuilder("Incompatible:");if(!okApi)b.append(" Android API too low.");if(!okBrand)b.append(" wrong brand/ROM.");if(!okArch)b.append(" wrong arch.");if(!okRoot)b.append(" root method mismatch.");return b.toString();}
+ // Roast lines for already-allowed apps calling su again (Cali request)
+ static final String[] ROASTS={
+  "{app} AGAIN?? bro you already got root, relax \uD83D\uDC80",
+  "{app} asking for su like it pays rent here",
+  "{app} really said 'root pls' for the {ord} time",
+  "{app} got the keys already and still knocking",
+  "certified root goblin: {app}",
+  "{app} speedrunning the su prompt any%",
+  "{app} touch grass challenge (impossible)",
+  "{app} bro is fiending for uid 0",
+  "{app} already allowed, still begging. embarrassing",
+  "{app} root privileges: unlocked. dignity: pending"};
+ static String ordinal(int n){if(n%100>=11&&n%100<=13)return n+"th";switch(n%10){case 1:return n+"st";case 2:return n+"nd";case 3:return n+"rd";default:return n+"th";}}
+ static String roastLine(String app,int count,int seed){String t=ROASTS[Math.abs(seed)%ROASTS.length];return t.replace("{app}",app==null||app.isEmpty()?"this app":app).replace("{ord}",ordinal(Math.max(2,count)));}
+ // Parse magisk policies rows: uid|package_name|policy|until  (policy 1=allow, 0=deny)
+ static java.util.List<String[]> parsePolicies(String o){java.util.List<String[]>out=new java.util.ArrayList<>();if(o==null)return out;
+  for(String line:o.split("\n")){String[]f=line.trim().split("\\|",-1);if(f.length<3)continue;if(!f[0].trim().matches("-?\\d+"))continue;
+   out.add(new String[]{f[0].trim(),f[1].trim(),f[2].trim(),f.length>3?f[3].trim():"0"});}return out;}
+ static String untilLabel(String u){try{long v=Long.parseLong(u.trim());if(v<=0||v>4102444800L)return "forever";
+   return "until "+new java.text.SimpleDateFormat("MMM d, yyyy",java.util.Locale.US).format(new java.util.Date(v*1000L));}catch(Exception e){return "forever";}}
  static boolean repoMatches(String query,String... fields){if(query==null||query.trim().isEmpty())return true;String q=query.trim().toLowerCase();for(String f:fields)if(f!=null&&f.toLowerCase().contains(q))return true;return false;}
  // Color engine: theme + fade + Monet all feed every surface (buttons, nav, cards, banner, su popup)
  int ACC2=0xFFA86BFF;ValueAnimator fadeAnim;FadeView fadeView;int[] monetCols=null;int monetPrimary=0;
@@ -230,13 +250,125 @@ public class MainActivity extends Activity{
     x.addView(tv(mod[3]+" • "+mod[4]+" • "+mod[5]+(mod[6].isEmpty()?"":" • "+mod[6]+" only")+"\n"+compatWhy(okApi,okBrand,okArch,okRoot)+(Boolean.TRUE.equals(rootGranted)?"":"\nInstall greyed: needs root."),13,ok?ACC:PINK,false));
     Button ins=gate(btn(ok?"Install (pick ZIP)":"Install anyway (warn)",ok));ins.setOnClickListener(v->confirm(ok?"Install "+mod[0]+"?":"⚠ Incompatible — install anyway?","Compatibility: API "+Build.VERSION.SDK_INT+", "+Build.BRAND+" "+Build.MODEL+", "+(Build.SUPPORTED_ABIS.length>0?Build.SUPPORTED_ABIS[0]:"")+". Pick the module ZIP next; installs via magisk --install-module, reboot after.",()->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("*/*");i.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"application/zip","application/octet-stream"});i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,42);}));x.addView(ins);list.addView(x);}if(shown==0)list.addView(tv("No modules match that search.",15,MUT,false));};
   go.setOnClickListener(v->render.run());q.addTextChangedListener(new android.text.TextWatcher(){public void afterTextChanged(android.text.Editable s){render.run();}public void beforeTextChanged(CharSequence s,int a,int b,int c){}public void onTextChanged(CharSequence s,int a,int b,int c){}});q.setOnEditorActionListener((v,a,e)->{render.run();return true;});render.run();}
- void superuser(){LinearLayout c=card();c.addView(tv("Superuser",20,TXT,true));c.addView(tv("Grant/revoke in official Magisk. Log + policies here are read-only.",14,MUT,false));
-  Button test=btn("Test su request popup",true);test.setOnClickListener(v->{if(!p.getBoolean("su_popup",true)){toast("Su popup disabled in Settings");return;}Intent i=new Intent(this,SuRequestActivity.class);i.putExtra("package",getPackageName());i.putExtra("uid",android.os.Process.myUid());startActivity(i);});c.addView(test);
-  c.addView(tv("Saved policy / prompt log:",15,TXT,true));c.addView(tv(p.getString("su_log","(none yet)"),12,MUT,false));
-  TextView log=tv("Loading log…",13,MUT,false);c.addView(log);content.addView(c);
-  TextView pol=tv("Loading policies…",13,MUT,false);c.addView(tv("Magisk policies (read-only)",15,TXT,true));c.addView(pol);
-  run("magisk --sqlite 'SELECT uid,package_name,policy,until FROM policies;' 2>/dev/null || echo 'No readable policies (root not granted or none set)'",o->pol.setText(o.trim().isEmpty()?"(no policies yet)":o));
-  run("ls -lt /data/adb/magisk.log /cache/magisk.log 2>/dev/null; tail -n 80 /data/adb/magisk.log 2>/dev/null || tail -n 80 /cache/magisk.log 2>/dev/null || echo 'No readable Magisk log (root not granted or log elsewhere).'",o->log.setText(o));}
+ int suFilter=0;java.util.List<String[]> suPolicies=new java.util.ArrayList<>();
+ String appLabel(String pkg,int uid){try{return getPackageManager().getApplicationLabel(getPackageManager().getApplicationInfo(pkg,0)).toString();}catch(Exception e){}
+  if(uid>=0){try{String[] ps=getPackageManager().getPackagesForUid(uid);if(ps!=null&&ps.length>0)return ps[0];}catch(Exception e){}}return pkg;}
+ TextView chip(String text,int col){TextView t=tv(text,12,col,true);t.setBackground(bg(blend(BG,col,0.22f),12));t.setPadding(dp(10),dp(4),dp(10),dp(4));return t;}
+ void superuser(){final int gen=showGen;
+  LinearLayout head=card();head.addView(tv("Superuser",20,TXT,true));
+  head.addView(tv("Who has root, who got told no. Grant/revoke stays in official Magisk — this list is read-only, no fake switches.",13,MUT,false));
+  final LinearLayout chips=new LinearLayout(this);chips.setPadding(0,dp(8),0,dp(2));
+  chips.addView(chip("loading…",MUT));head.addView(chips);
+  LinearLayout btnRow=new LinearLayout(this);
+  Button ref=btn("↻ Refresh",true);ref.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));ref.setOnClickListener(v->show("Superuser"));btnRow.addView(ref);
+  Button test=btn("Test su popup",false);LinearLayout.LayoutParams tl=new LinearLayout.LayoutParams(0,-2,1);tl.setMargins(dp(8),0,0,0);test.setLayoutParams(tl);
+  test.setOnClickListener(v->{if(!p.getBoolean("su_popup",true)){toast("Su popup disabled in Settings");return;}
+   Intent i=new Intent(this,SuRequestActivity.class);i.putExtra("package",getPackageName());i.putExtra("uid",android.os.Process.myUid());startActivity(i);});btnRow.addView(test);
+  head.addView(btnRow);content.addView(head);
+  // Roast card
+  LinearLayout rc=card();rc.addView(tv("🔥 Roast repeat su calls",16,TXT,true));
+  rc.addView(tv("Already-allowed app calls su again? It gets roasted. Fires in the Sleek prompt, and when a new granted call lands in Magisk's log while you're on this tab. Magisk's daemon owns real interception, so no roast can pop over other apps.",13,MUT,false));
+  Switch rs=new Switch(this);rs.setText("Roast them");rs.setTextColor(TXT);rs.setTypeface(font());rs.setChecked(p.getBoolean("su_roast",true));
+  rs.setOnCheckedChangeListener((v,chk)->p.edit().putBoolean("su_roast",chk).apply());rc.addView(rs);
+  Button prev=btn("Preview a roast",false);prev.setOnClickListener(v->toast("🔥 "+roastLine("SleekGisk",2+(int)(Math.random()*20),(int)(Math.random()*ROASTS.length))));rc.addView(prev);
+  content.addView(rc);
+  // Policies
+  LinearLayout pc=card();pc.addView(tv("Root policies",17,TXT,true));
+  LinearLayout fRow=new LinearLayout(this);String[] filters={"All","Allowed","Denied"};Button[] fBtns=new Button[3];
+  final LinearLayout polList=new LinearLayout(this);polList.setOrientation(1);
+  for(int i=0;i<3;i++){final int fi=i;Button b=btn(filters[i],suFilter==i);LinearLayout.LayoutParams bl=new LinearLayout.LayoutParams(0,-2,1);if(i>0)bl.setMargins(dp(6),0,0,0);b.setLayoutParams(bl);
+   b.setOnClickListener(v->{suFilter=fi;for(int j=0;j<3;j++){fBtns[j].setBackground(j==fi?gradBg(14):bg(CARD,14));fBtns[j].setTextColor(j==fi?Color.WHITE:TXT);}renderPolicies(polList);});
+   fBtns[i]=b;fRow.addView(b);}
+  pc.addView(fRow);polList.addView(tv("Loading policies (needs root grant)…",14,MUT,false));pc.addView(polList);content.addView(pc);
+  // Recent calls
+  LinearLayout cc=card();cc.addView(tv("Recent su calls",17,TXT,true));
+  final LinearLayout callList=new LinearLayout(this);callList.setOrientation(1);callList.addView(tv("Loading…",14,MUT,false));cc.addView(callList);
+  Button clr=btn("Forget saved prompt choices + log",false);
+  clr.setOnClickListener(v->confirm("Forget saved choices?","Clears SleekGisk's own prompt log + saved choices (test popup asks again). Magisk policies are untouched.",()->{
+   SharedPreferences.Editor e=p.edit();for(String k:new java.util.ArrayList<>(p.getAll().keySet()))if(k.startsWith("policy_"))e.remove(k);
+   e.remove("su_log").apply();toast("Forgotten. Clean slate.");show("Superuser");}));cc.addView(clr);
+  content.addView(cc);
+  // Raw magisk log, collapsed
+  LinearLayout lc=card();lc.addView(tv("Magisk log tail",16,TXT,true));
+  final TextView logTv=tv("",11,MUT,false);logTv.setTypeface(Typeface.MONOSPACE);logTv.setVisibility(View.GONE);
+  Button logBtn=btn("Show log",false);logBtn.setOnClickListener(v->{boolean show=logTv.getVisibility()!=View.VISIBLE;logTv.setVisibility(show?View.VISIBLE:View.GONE);logBtn.setText(show?"Hide log":"Show log");
+   if(show&&logTv.getText().length()==0){logTv.setText("Loading…");
+    run("tail -n 80 /data/adb/magisk.log 2>/dev/null || tail -n 80 /cache/magisk.log 2>/dev/null || echo 'No readable Magisk log (root not granted or log elsewhere).'",o->{if(gen==showGen)logTv.setText(o);});}});
+  lc.addView(logBtn);lc.addView(logTv);content.addView(lc);
+  // Load policies + calls in one root run
+  run("magisk --sqlite 'SELECT uid,package_name,policy,until FROM policies;' 2>/dev/null; echo __SLEEK_LOGSCHEMA__; magisk --sqlite \"SELECT sql FROM sqlite_master WHERE type='table' AND name='logs';\" 2>/dev/null; echo __SLEEK_LOGROWS__; magisk --sqlite 'SELECT * FROM logs ORDER BY time DESC LIMIT 30;' 2>/dev/null; echo __SLEEK_DONE__",
+   o->{if(gen!=showGen)return;
+    String polPart=o,logPart="";int si=o.indexOf("__SLEEK_LOGSCHEMA__");if(si>=0){polPart=o.substring(0,si);logPart=o.substring(si);}
+    suPolicies=parsePolicies(polPart);
+    int allowed=0,denied=0;for(String[] r:suPolicies){if("1".equals(r[2]))allowed++;else denied++;}
+    chips.removeAllViews();
+    chips.addView(chip("✓ "+allowed+" allowed",0xFF69F0AE));
+    TextView sp=tv("  ",12,MUT,false);chips.addView(sp);chips.addView(chip("✗ "+denied+" denied",PINK));
+    if(suPolicies.isEmpty()){polList.removeAllViews();
+     polList.addView(tv(looksLikeSuFailure(o)||!o.contains("__SLEEK_DONE__")?"No readable policies — grant SleekGisk root in Magisk, then Refresh.":"No policies yet. Apps that ask for root will show up here after you decide in Magisk.",14,MUT,false));}
+    else renderPolicies(polList);
+    renderCalls(callList,logPart,suPolicies);});}
+ void renderPolicies(LinearLayout list){list.removeAllViews();int shown=0;
+  for(String[] r:suPolicies){boolean allow="1".equals(r[2]);if(suFilter==1&&!allow)continue;if(suFilter==2&&allow)continue;shown++;
+   int uid=-1;try{uid=Integer.parseInt(r[0]);}catch(Exception e){}
+   String pkg=r[1];String label=appLabel(pkg,uid);
+   LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(4),dp(10),dp(4),dp(10));
+   ImageView iv=new ImageView(this);try{iv.setImageDrawable(getPackageManager().getApplicationIcon(pkg));}catch(Exception e){iv.setImageResource(android.R.drawable.sym_def_app_icon);}
+   row.addView(iv,new LinearLayout.LayoutParams(dp(44),dp(44)));
+   LinearLayout mid=new LinearLayout(this);mid.setOrientation(1);mid.setPadding(dp(12),0,dp(8),0);
+   mid.addView(tv(label,16,TXT,true));mid.addView(tv(pkg+"  •  uid "+r[0],12,MUT,false));
+   row.addView(mid,new LinearLayout.LayoutParams(0,-2,1));
+   LinearLayout right=new LinearLayout(this);right.setOrientation(1);right.setGravity(Gravity.END);
+   right.addView(chip(allow?"✓ Allowed":"✗ Denied",allow?0xFF69F0AE:PINK));
+   right.addView(tv(untilLabel(r[3]),11,MUT,false));row.addView(right);
+   list.addView(row);
+   View div=new View(this);div.setBackgroundColor(alpha(ACC,0x33));list.addView(div,new LinearLayout.LayoutParams(-1,dp(1)));}
+  if(shown==0)list.addView(tv("Nothing in this filter.",14,MUT,false));}
+ void renderCalls(LinearLayout list,String logPart,java.util.List<String[]> policies){list.removeAllViews();
+  // Magisk logs table if present: map columns from schema, rows pipe-separated
+  java.util.List<String[]> calls=new java.util.ArrayList<>();
+  try{int ri=logPart.indexOf("__SLEEK_LOGROWS__");String schema=ri>=0?logPart.substring(0,ri):"";String rows=ri>=0?logPart.substring(ri+17):"";
+   java.util.List<String> cols=new java.util.ArrayList<>();
+   int a=schema.indexOf('('),b=schema.lastIndexOf(')');
+   if(a>=0&&b>a)for(String part:schema.substring(a+1,b).split(",")){String c=part.trim().split("\\s+")[0].replaceAll("[\"\\[\\]`]","").toLowerCase();if(!c.isEmpty()&&!c.equals("primary")&&!c.equals("unique"))cols.add(c);}
+   int iUid=Math.max(cols.indexOf("from_uid"),cols.indexOf("uid")),iCmd=cols.indexOf("command"),iTime=cols.indexOf("time"),iAct=cols.indexOf("action");
+   if(iUid>=0)for(String line:rows.split("\n")){String[] f=line.trim().split("\\|",-1);if(f.length<=iUid||!f[iUid].trim().matches("-?\\d+"))continue;
+    calls.add(new String[]{f[iUid].trim(),iCmd>=0&&f.length>iCmd?f[iCmd].trim():"",iTime>=0&&f.length>iTime?f[iTime].trim():"0",iAct>=0&&f.length>iAct?f[iAct].trim():""});}
+  }catch(Exception ignored){}
+  if(!calls.isEmpty()){
+   // Roast: new granted calls since last check, for apps with an allow policy
+   java.util.Set<String> allowUids=new java.util.HashSet<>();for(String[] r:policies)if("1".equals(r[2]))allowUids.add(r[0]);
+   long watermark=p.getLong("su_roast_watermark",0),maxT=watermark;String roastApp=null;int roastCount=0;
+   java.util.Map<String,Integer> seen=new java.util.HashMap<>();
+   for(String[] c:calls){long t=0;try{t=Long.parseLong(c[2]);}catch(Exception e){}if(t>100000000000L)t/=1000;maxT=Math.max(maxT,t);
+    seen.put(c[0],seen.getOrDefault(c[0],0)+1);
+    if(watermark>0&&t>watermark&&allowUids.contains(c[0])&&!"0".equals(c[3])){roastApp=appLabel("",Integer.parseInt(c[0]));roastCount=seen.get(c[0])+1;}}
+   p.edit().putLong("su_roast_watermark",maxT).apply();
+   if(roastApp!=null&&p.getBoolean("su_roast",true))toast("🔥 "+roastLine(roastApp,roastCount,(int)(System.currentTimeMillis()/1000)));
+   int n=0;for(String[] c:calls){if(n++>=15)break;int uid=Integer.parseInt(c[0]);
+    long t=0;try{t=Long.parseLong(c[2]);}catch(Exception e){}if(t>100000000000L)t/=1000;
+    String when=t>0?new java.text.SimpleDateFormat("MMM d, h:mm a",java.util.Locale.US).format(new java.util.Date(t*1000L)):"";
+    boolean granted=!"0".equals(c[3]);
+    LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(4),dp(8),dp(4),dp(8));
+    LinearLayout mid=new LinearLayout(this);mid.setOrientation(1);
+    mid.addView(tv(appLabel("",uid),15,TXT,true));
+    mid.addView(tv((c[1].isEmpty()?"su":c[1])+(when.isEmpty()?"":"  •  "+when),12,MUT,false));
+    row.addView(mid,new LinearLayout.LayoutParams(0,-2,1));
+    row.addView(chip(granted?"✓ granted":"✗ denied",granted?0xFF69F0AE:PINK));list.addView(row);}
+   return;}
+  // Fallback: Sleek prompt log
+  String log=p.getString("su_log","");
+  if(log.trim().isEmpty()){list.addView(tv("No su calls logged yet. Magisk log table wasn't readable (root grant?) and no Sleek prompts saved.",14,MUT,false));return;}
+  int n=0;for(String line:log.split("\n")){if(line.trim().isEmpty()||n++>=15)continue;
+   String[] f=line.trim().split("\\s+");long t=0;try{t=Long.parseLong(f[0]);}catch(Exception e){}
+   String pkg=f.length>1?f[1]:"?";String dec=f.length>3?f[3]:"";
+   String when=t>0?new java.text.SimpleDateFormat("MMM d, h:mm a",java.util.Locale.US).format(new java.util.Date(t)):"";
+   LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(4),dp(8),dp(4),dp(8));
+   LinearLayout mid=new LinearLayout(this);mid.setOrientation(1);
+   mid.addView(tv(appLabel(pkg,-1),15,TXT,true));mid.addView(tv(pkg+(when.isEmpty()?"":"  •  "+when),12,MUT,false));
+   row.addView(mid,new LinearLayout.LayoutParams(0,-2,1));
+   boolean granted=dec.startsWith("once")||dec.equals("always")||dec.equals("roast_grant");
+   row.addView(chip(granted?"✓ "+dec:"✗ "+dec,granted?0xFF69F0AE:PINK));list.addView(row);}}
  void terminal(){LinearLayout c=card();c.addView(tv("Terminal",20,TXT,true));
   c.addView(tv("Root shell, one command at a time.",13,MUT,false));
   EditText cmd=new EditText(this);cmd.setHint("id; magisk -v");cmd.setTextColor(TXT);cmd.setHintTextColor(MUT);cmd.setTypeface(Typeface.MONOSPACE);c.addView(cmd);

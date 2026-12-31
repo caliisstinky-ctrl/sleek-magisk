@@ -5,6 +5,13 @@ public class SuRequestActivity extends Activity{
  Typeface poppins(){try{return Typeface.createFromAsset(getAssets(),"fonts/poppins_regular.ttf");}catch(Exception e){return Typeface.DEFAULT;}} int dp(int v){return (int)(v*getResources().getDisplayMetrics().density);}
  protected void onCreate(Bundle b){super.onCreate(b);pkg=getIntent().getStringExtra("package");if(pkg==null)pkg=getPackageName();uid=getIntent().getIntExtra("uid",-1);
   SharedPreferences p=getSharedPreferences("sleek",0);
+  // Already allowed forever? No prompt — roast them and wave them through.
+  if("always".equals(p.getString("policy_"+pkg,""))){
+   String label=pkg;try{label=getPackageManager().getApplicationLabel(getPackageManager().getApplicationInfo(pkg,0)).toString();}catch(Exception e){}
+   int count=1;String prev=p.getString("su_log","");for(String l:prev.split("\n"))if(l.contains(" "+pkg+" "))count++;
+   if(p.getBoolean("su_roast",true))Toast.makeText(this,"\uD83D\uDD25 "+MainActivity.roastLine(label,count,(int)(System.currentTimeMillis()/1000)),Toast.LENGTH_LONG).show();
+   decided=true;String log=System.currentTimeMillis()+" "+pkg+" uid="+uid+" roast_grant\n"+prev;if(log.length()>8000)log=log.substring(0,8000);
+   p.edit().putString("su_log",log).apply();finish();return;}
   int pink=p.getInt("ui_fade0",0xFFFF6BCE),violet=p.getInt("ui_fade1",0xFFA86BFF),lav=p.getInt("ui_mut",0xFFE8B7FF);int cardC=p.getInt("ui_card",0xFF120A24);
   FrameLayout frame=new FrameLayout(this);frame.setBackgroundColor(0x332A1450);ScrollView sv=new ScrollView(this);
   LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setGravity(Gravity.CENTER);root.setPadding(dp(18),dp(18),dp(18),dp(18));sv.setFillViewport(true);sv.addView(root);frame.addView(sv,new FrameLayout.LayoutParams(-1,-1));
