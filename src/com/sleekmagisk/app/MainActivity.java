@@ -9,7 +9,7 @@ public class MainActivity extends Activity{
  // Shared root state across tabs/rebuilds (static survives activity recreation; fresh process = not checked)
  static Boolean rootGranted=null;static String rootLabel="Root: not checked yet";
  java.util.List<Button> gatedBtns=new java.util.ArrayList<>();java.util.List<String> gatedBase=new java.util.ArrayList<>();java.util.List<Boolean> gatedExtra=new java.util.ArrayList<>();java.util.List<Integer> gatedStyle=new java.util.ArrayList<>();int showGen=0;
- void setRootState(Boolean granted,String label){rootGranted=granted;rootLabel=label;if(status!=null){int sc=Boolean.TRUE.equals(granted)?SUCCESS:Boolean.FALSE.equals(granted)?DANGER:WARNING;status.setText((Boolean.TRUE.equals(granted)?"● ":Boolean.FALSE.equals(granted)?"✗ ":"▲ ")+label);status.setTextColor(sc);GradientDrawable sd=new GradientDrawable();sd.setColor(blend(BG,sc,0.18f));sd.setCornerRadius(dp(12));sd.setStroke(dp(1),alpha(sc,0xAA));status.setBackground(sd);status.setContentDescription(label);}if(homeStatus!=null){homeStatus.setText(Boolean.TRUE.equals(granted)?"● Root granted":Boolean.FALSE.equals(granted)?"✗ Root not granted":"▲ Checking root…");homeStatus.setTextColor(Boolean.TRUE.equals(granted)?SUCCESS:Boolean.FALSE.equals(granted)?DANGER:WARNING);}for(int i=0;i<gatedBtns.size();i++)applyGate(gatedBtns.get(i),gatedBase.get(i),gatedExtra.get(i),gatedStyle.get(i));}
+ void setRootState(Boolean granted,String label){rootGranted=granted;rootLabel=label;if(status!=null){int sc=Boolean.TRUE.equals(granted)?SUCCESS:Boolean.FALSE.equals(granted)?DANGER:WARNING;status.setText((Boolean.TRUE.equals(granted)?"● ":Boolean.FALSE.equals(granted)?"✗ ":"▲ ")+label);status.setTextColor(sc);GradientDrawable sd=new GradientDrawable();sd.setColor(blend(BG,sc,0.18f));sd.setCornerRadius(dp(12));sd.setStroke(dp(1),alpha(sc,0xAA));status.setBackground(sd);status.setContentDescription(label);}if(homeStatus!=null){homeStatus.setText(Boolean.TRUE.equals(granted)?"Root granted":Boolean.FALSE.equals(granted)?"Root not granted":"Checking root…");homeStatus.setTextColor(TXT);}for(int i=0;i<gatedBtns.size();i++)applyGate(gatedBtns.get(i),gatedBase.get(i),gatedExtra.get(i),gatedStyle.get(i));}
  // style: 0 secondary glass, 1 primary pink-violet gradient, 2 danger/disabled-action outline.
  // Disabled state must READ disabled: flat grey glass, no gradient, muted text, lock — custom
  // backgrounds ignore Android's disabled tint, so we swap the whole background here.
@@ -109,10 +109,10 @@ public class MainActivity extends Activity{
  protected void onPause(){stopFade();super.onPause();}
  protected void onResume(){super.onResume();startFade();}
  static boolean autoChecked=false;
- GradientDrawable gradBg(int r){int[]f=activeFade();GradientDrawable g=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,new int[]{f[0],f[1]});g.setCornerRadius(dp(r));g.setStroke(dp(1),0x55FFFFFF);return g;}
+ GradientDrawable gradBg(int r){GradientDrawable g=new GradientDrawable();g.setColor(ACC);g.setCornerRadius(dp(999));return g;} // Concept3: flat lavender pill, no gradient
  // name, bg, card, accent, accent2, muted
  String[][] THEMES={
-  {"Sleek Neon","#000000","#120A24","#FF4FD8","#7C3AED","#C4B5FD"},
+  {"Modern Minimal Kitsune","#000000","#050508","#A78BFA","#7C6CF0","#9A93B8"},
   {"Phantom Violet","#000000","#120A24","#8B5CF6","#EC4899","#B8A8D8"},
   {"Cyber Mask","#000000","#08131A","#22D3EE","#EC407A","#A8C8D8"},
   {"Mono AMOLED","#000000","#0A0A0A","#F5F0FF","#9E9E9E","#B8B8B8"},
@@ -125,7 +125,7 @@ public class MainActivity extends Activity{
   {"Nebula","#05030F","#150E2E","#818CF8","#E879F9","#B8B8E8"}};
  static final int MONET_THEME=4;
  String versionName(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(Exception e){return "";}}
- protected void onCreate(Bundle b){super.onCreate(b);p=getSharedPreferences("sleek",0);applyTheme();build();show(p.getString("start_tab","Home"));
+ protected void onCreate(Bundle b){super.onCreate(b);p=getSharedPreferences("sleek",0);if(!p.getBoolean("concept3_minimal",false))p.edit().putBoolean("concept3_minimal",true).putInt("theme",0).putInt("banner",5).putInt("display_mode",0).apply();applyTheme();build();show(p.getString("start_tab","Home"));
   // Cali: auto-grab su every open (toggle in Settings > Behavior, default on)
   if(p.getBoolean("auto_su",true))requestSu();}
  void requestSu(){setRootState(null,"Root: requesting su…");
@@ -146,34 +146,73 @@ public class MainActivity extends Activity{
   int[] f=activeFade();p.edit().putInt("ui_bg",BG).putInt("ui_card",CARD).putInt("ui_card1",CARD1).putInt("ui_card2",CARD2).putInt("ui_acc",ACC).putInt("ui_mut",MUT).putInt("ui_fade0",f[0]).putInt("ui_fade1",f[1]).apply();}
  int dp(int v){return (int)(v*getResources().getDisplayMetrics().density);}
  GradientDrawable bg(int c,int r){GradientDrawable g=new GradientDrawable();g.setColor(c);g.setCornerRadius(dp(r));g.setStroke(dp(1),alpha(MUT,0x33));return g;}
- GradientDrawable cardBg(int r){GradientDrawable g=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{CARD1,CARD2});g.setCornerRadius(dp(r));g.setStroke(dp(1),alpha(MUT,0x33));return g;}
+ GradientDrawable cardBg(int r){GradientDrawable g=new GradientDrawable();g.setColor(CARD);g.setCornerRadius(dp(Math.min(r,14)));g.setStroke(dp(1),alpha(MUT,0x26));return g;} // Concept3 flat, hairline
  void styleInput(EditText e){e.setBackground(cardBg(16));e.setPadding(dp(16),dp(12),dp(16),dp(12));e.setHintTextColor(alpha(MUT,0x99));
   LinearLayout.LayoutParams l=new LinearLayout.LayoutParams(-1,-2);l.setMargins(0,dp(6),0,dp(6));e.setLayoutParams(l);}
  void styleSwitch(Switch s){try{int[][] st={{android.R.attr.state_checked},{-android.R.attr.state_checked}};
-  s.setThumbTintList(new android.content.res.ColorStateList(st,new int[]{PINK,0xFF8E84A8}));
-  s.setTrackTintList(new android.content.res.ColorStateList(st,new int[]{alpha(ACC,0x88),0xFF2A2138}));}catch(Exception ignored){}}
+  s.setThumbTintList(new android.content.res.ColorStateList(st,new int[]{0xFFFFFFFF,0xFF8E84A8}));
+  s.setTrackTintList(new android.content.res.ColorStateList(st,new int[]{ACC,0xFF2A2138}));}catch(Exception ignored){}}
  float fontScale(){if(p==null)return 1f;float f=p.getFloat("font_scale",p.getBoolean("large_text",false)?1.15f:1f);return Math.max(0.85f,Math.min(1.3f,f));} int densityPad(){int d=p==null?1:p.getInt("density",1);return d==0?12:d==2?24:18;} int widthDp(){return (int)(getResources().getDisplayMetrics().widthPixels/getResources().getDisplayMetrics().density);} boolean wide(){return widthDp()>=600;} String sizeClass(){int w=widthDp();return w<360?"compact":w<600?"medium":w<840?"expanded":"large/foldable";} TextView tv(String s,int sz,int col,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(sz*fontScale());t.setTextColor(col);t.setTypeface(font());if(bold)t.getPaint().setFakeBoldText(true);t.setPadding(dp(2),dp(2),dp(2),dp(2));t.setLineSpacing(dp(2),1.05f);return t;}
  Button btn(String s,boolean primary){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setTextSize(15);b.setTypeface(font());b.setTextColor(primary?Color.WHITE:TXT);b.setBackground(primary?gradBg(20):cardBg(20));b.setPadding(dp(16),dp(densityPad()-6),dp(16),dp(densityPad()-6));b.setMinHeight(dp(densityPad()==12?44:densityPad()==24?60:52));LinearLayout.LayoutParams l=new LinearLayout.LayoutParams(-1,-2);l.setMargins(0,dp(4),0,dp(4));b.setLayoutParams(l);return b;}
  LinearLayout card(){LinearLayout c=new LinearLayout(this);c.setOrientation(1);c.setBackground(cardBg(24));c.setPadding(dp(20),dp(densityPad()),dp(20),dp(densityPad()));LinearLayout.LayoutParams l=new LinearLayout.LayoutParams(-1,-2);int side=wide()?Math.max(dp(16),(getResources().getDisplayMetrics().widthPixels-dp(840))/2):dp(16);l.setMargins(side,dp(6),side,dp(6));c.setLayoutParams(l);return c;}
+
+ // ===== Concept 3 Modern Minimal Kitsune: line fox, moon, torii, hairline rows =====
+ class FoxView extends View{FoxView(Context c){super(c);}
+  protected void onMeasure(int w,int h){setMeasuredDimension(MeasureSpec.getSize(w),MeasureSpec.getSize(h));}
+  protected void onDraw(Canvas cv){super.onDraw(cv);float W=getWidth(),H=getHeight();if(W<=0)return;
+   Paint pt=new Paint(Paint.ANTI_ALIAS_FLAG);pt.setStyle(Paint.Style.STROKE);pt.setStrokeWidth(Math.max(2f,W*0.006f));pt.setStrokeCap(Paint.Cap.ROUND);pt.setStrokeJoin(Paint.Join.ROUND);pt.setColor(0xFFD8D2F0);
+   Path f=new Path(); // sitting fox profile, single-weight line (original)
+   f.moveTo(W*0.62f,H*0.08f);f.lineTo(W*0.66f,H*0.24f);f.lineTo(W*0.78f,H*0.10f);f.lineTo(W*0.80f,H*0.30f); // ears
+   f.quadTo(W*0.88f,H*0.38f,W*0.84f,H*0.46f);f.lineTo(W*0.74f,H*0.50f); // snout
+   f.quadTo(W*0.70f,H*0.62f,W*0.72f,H*0.78f);f.lineTo(W*0.74f,H*0.92f); // chest/front leg
+   f.moveTo(W*0.62f,H*0.08f);f.quadTo(W*0.52f,H*0.30f,W*0.50f,H*0.55f);f.quadTo(W*0.48f,H*0.78f,W*0.58f,H*0.92f); // back
+   f.moveTo(W*0.50f,H*0.62f);f.quadTo(W*0.18f,H*0.55f,W*0.12f,H*0.78f);f.quadTo(W*0.10f,H*0.96f,W*0.38f,H*0.96f);f.quadTo(W*0.66f,H*0.96f,W*0.74f,H*0.92f); // big tail sweep
+   f.moveTo(W*0.22f,H*0.70f);f.quadTo(W*0.34f,H*0.82f,W*0.52f,H*0.86f);
+   cv.drawPath(f,pt);
+   Paint eye=new Paint(Paint.ANTI_ALIAS_FLAG);eye.setColor(ACC);cv.drawCircle(W*0.72f,H*0.36f,Math.max(2f,W*0.008f),eye);
+   Paint dot=new Paint(Paint.ANTI_ALIAS_FLAG);dot.setColor(ACC);cv.drawCircle(W*0.92f,H*0.72f,W*0.028f,dot);}}
+ class MoonView extends View{double frac;MoonView(Context c,double fr){super(c);frac=fr;}
+  protected void onMeasure(int w,int h){setMeasuredDimension(MeasureSpec.getSize(w),MeasureSpec.getSize(h));}
+  protected void onDraw(Canvas cv){float W=getWidth(),H=getHeight(),r=Math.min(W,H)/2f-4,cx=W/2,cy=H/2;
+   Paint ring=new Paint(Paint.ANTI_ALIAS_FLAG);ring.setStyle(Paint.Style.STROKE);ring.setStrokeWidth(2);ring.setColor(alpha(MUT,0x88));cv.drawCircle(cx,cy,r,ring);
+   Paint lit=new Paint(Paint.ANTI_ALIAS_FLAG);lit.setColor(0xFFE6E0FF);
+   // crescent: lit disc clipped by shadow disc offset by phase
+   cv.save();Path clip=new Path();clip.addCircle(cx,cy,r-2,Path.Direction.CW);cv.clipPath(clip);
+   cv.drawCircle(cx,cy,r-2,lit);Paint sh=new Paint(Paint.ANTI_ALIAS_FLAG);sh.setColor(BG);
+   float off=(float)((frac<0.5?1-frac*2:frac*2-1)*2*r*0.85f);float sx=frac<0.5?cx-off:cx+off;cv.drawCircle(sx,cy,r-2,sh);cv.restore();}}
+ static double moonFrac(){double syn=29.53058867;double days=(System.currentTimeMillis()/86400000.0)-19723.0;double age=((days%syn)+syn)%syn;return age/syn;}
+ static String moonName(double f){String[]n={"New Moon","Waxing Crescent","First Quarter","Waxing Gibbous","Full Moon","Waning Gibbous","Last Quarter","Waning Crescent"};return n[(int)Math.floor(((f+0.0625)%1)*8)];}
+ View hairline(){View v=new View(this);v.setBackgroundColor(alpha(MUT,0x2E));v.setLayoutParams(new LinearLayout.LayoutParams(-1,dp(1)));return v;}
+ LinearLayout toriiDivider(){LinearLayout r=new LinearLayout(this);r.setGravity(Gravity.CENTER_VERTICAL);r.setPadding(dp(20),dp(14),dp(20),dp(6));
+  View a=new View(this);a.setBackgroundColor(alpha(MUT,0x44));r.addView(a,new LinearLayout.LayoutParams(0,dp(1),1));
+  TextView t=tv("  ⛩  ",15,ACC,false);t.setContentDescription("torii divider");r.addView(t);
+  View b=new View(this);b.setBackgroundColor(alpha(MUT,0x44));r.addView(b,new LinearLayout.LayoutParams(0,dp(1),1));return r;}
+ LinearLayout listRow(String icon,String title,String sub,String tabDest,String toggleKey,boolean toggleDef){
+  LinearLayout wrap=new LinearLayout(this);wrap.setOrientation(1);wrap.setPadding(dp(20),0,dp(20),0);
+  LinearLayout r=new LinearLayout(this);r.setGravity(Gravity.CENTER_VERTICAL);r.setPadding(0,dp(13),0,dp(13));
+  TextView ic=tv(icon,15,MUT,false);ic.setGravity(Gravity.CENTER);GradientDrawable cd=new GradientDrawable();cd.setShape(GradientDrawable.OVAL);cd.setStroke(dp(1),alpha(MUT,0x55));ic.setBackground(cd);r.addView(ic,new LinearLayout.LayoutParams(dp(38),dp(38)));
+  LinearLayout tx=new LinearLayout(this);tx.setOrientation(1);tx.setPadding(dp(14),0,0,0);tx.addView(tv(title,15,TXT,false));tx.addView(tv(sub,12,MUT,false));r.addView(tx,new LinearLayout.LayoutParams(0,-2,1));
+  if(toggleKey!=null){Switch sw=new Switch(this);styleSwitch(sw);sw.setContentDescription(title);sw.setChecked(p.getBoolean(toggleKey,toggleDef));sw.setOnCheckedChangeListener((v,chk)->p.edit().putBoolean(toggleKey,chk).apply());r.addView(sw);}
+  else r.addView(tv("›",20,MUT,false));
+  if(tabDest!=null){r.setClickable(true);r.setOnClickListener(v->show(tabDest));}
+  wrap.addView(r);wrap.addView(hairline());return wrap;}
  void build(){stopFade();root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(BG);
-  FrameLayout hero=new FrameLayout(this);hero.setLayoutParams(new LinearLayout.LayoutParams(-1,-2));fadeView=new FadeView(this);
-  hero.addView(fadeView,new FrameLayout.LayoutParams(-1,dp(widthDp()<360?104:wide()?148:132)));
-  LinearLayout head=new LinearLayout(this);head.setOrientation(1);head.setMinimumHeight(dp(widthDp()<360?104:wide()?148:132));head.setPadding(dp(20),dp(18),dp(20),dp(12));
-  LinearLayout titleRow=new LinearLayout(this);titleRow.setGravity(Gravity.CENTER_VERTICAL);TextView heart=tv(" ♥",14,PINK,true);titleRow.addView(tv("🦊 ",22,TXT,false));titleRow.addView(tv("SleekGisk",26,TXT,true));titleRow.addView(heart);head.addView(titleRow);TextView sub=tv("Root manager  •  v"+versionName(),14,MUT,false);sub.setTypeface(font());head.addView(sub);
-  status=tv(rootLabel,13,Boolean.TRUE.equals(rootGranted)?SUCCESS:Boolean.FALSE.equals(rootGranted)?0xFFFF8A80:WARNING,true);status.setBackground(bg(0x66000000,12));status.setShadowLayer(dp(2),0,dp(1),0xFF000000);LinearLayout.LayoutParams slp=new LinearLayout.LayoutParams(-2,-2);slp.setMargins(0,dp(6),0,dp(2));status.setLayoutParams(slp);head.addView(status);
-  LinearLayout sw=new LinearLayout(this);sw.setPadding(dp(2),dp(8),dp(2),dp(0));sw.setGravity(Gravity.CENTER_VERTICAL);
-  for(int c:activeFade()){View dot=new View(this);GradientDrawable gd=new GradientDrawable();gd.setShape(GradientDrawable.OVAL);gd.setColor(c);gd.setStroke(dp(1),0x66FFFFFF);dot.setBackground(gd);
-   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(10),dp(10));lp.setMargins(dp(2),0,dp(2),0);sw.addView(dot,lp);}
-  head.addView(sw);
-  hero.addView(head,new FrameLayout.LayoutParams(-1,-2));root.addView(hero);startFade();
-  scrollView=new ScrollView(this);ScrollView sv=scrollView;content=new LinearLayout(this);content.setOrientation(1);content.setPadding(0,dp(6),0,dp(24));sv.addView(content);root.addView(sv,new LinearLayout.LayoutParams(-1,0,1));
-  nav=new LinearLayout(this);nav.setBackground(cardBg(24));nav.setPadding(dp(6),dp(6),dp(6),dp(6));
-  LinearLayout.LayoutParams navLp=new LinearLayout.LayoutParams(-1,-2);navLp.setMargins(dp(12),dp(4),dp(12),dp(12));nav.setLayoutParams(navLp);
-  String[][] tabs={{"⌂","Home"},{"▤","Modules"},{"◎","Repos"},{"⚿","Superuser"},{"›_","Terminal"},{"⚙","Settings"},{"▦","Misc"}};
-  boolean narrow=getResources().getDisplayMetrics().widthPixels<dp(380);
-  for(String[] t:tabs){Button b=new Button(this);b.setText(narrow?t[0]:t[0]+"\n"+t[1]);b.setTag(t[1]);b.setAllCaps(false);b.setTypeface(font());b.setTextSize(narrow?16:11);b.setTextColor(MUT);b.setBackground(bg(0x00000000,18));b.setPadding(dp(2),dp(6),dp(2),dp(6));b.setMinHeight(dp(54));b.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));b.setContentDescription(t[1]+" tab");b.setOnClickListener(v->show(t[1]));nav.addView(b);}
-  root.addView(nav);setContentView(root);}
- void show(String t){tab=t;showGen++;gatedBtns.clear();gatedBase.clear();gatedExtra.clear();gatedStyle.clear();content.removeAllViews();for(int i=0;i<nav.getChildCount();i++){Button b=(Button)nav.getChildAt(i);boolean sel=t.equals(b.getTag());b.setBackground(sel?gradBg(18):bg(0x00000000,18));b.setTextColor(sel?Color.WHITE:MUT);}
+  // Concept3 top bar: line fox, SleekGisk / MINIMAL, search, overflow — flat black, no hero banner
+  LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setPadding(dp(18),dp(14),dp(18),dp(10));
+  top.addView(new FoxView(this),new LinearLayout.LayoutParams(dp(38),dp(38)));
+  LinearLayout ttl=new LinearLayout(this);ttl.setOrientation(1);ttl.setPadding(dp(10),0,0,0);
+  ttl.addView(tv("SleekGisk",18,TXT,false));TextView mn=tv("M I N I M A L",9,MUT,false);ttl.addView(mn);top.addView(ttl,new LinearLayout.LayoutParams(0,-2,1));
+  status=tv("",11,MUT,false);top.addView(status);
+  Button search=new Button(this);search.setText("⌕");search.setTextSize(20);search.setTextColor(TXT);search.setBackground(bg(0x00000000,999));search.setContentDescription("Search modules");search.setOnClickListener(v->show("Repos"));top.addView(search,new LinearLayout.LayoutParams(dp(44),dp(44)));
+  Button more=new Button(this);more.setText("···");more.setTextSize(18);more.setTextColor(TXT);more.setBackground(bg(0x00000000,999));more.setContentDescription("Settings");more.setOnClickListener(v->show("Settings"));top.addView(more,new LinearLayout.LayoutParams(dp(44),dp(44)));
+  root.addView(top);root.addView(hairline());
+  scrollView=new ScrollView(this);content=new LinearLayout(this);content.setOrientation(1);content.setPadding(0,dp(4),0,dp(20));scrollView.addView(content);root.addView(scrollView,new LinearLayout.LayoutParams(-1,0,1));
+  nav=new LinearLayout(this);nav.setBackgroundColor(BG);nav.setPadding(dp(4),dp(4),dp(4),dp(10));
+  LinearLayout navWrap=new LinearLayout(this);navWrap.setOrientation(1);navWrap.addView(hairline());navWrap.addView(nav);
+  String[][] tabs={{"⌂","Home"},{"▤","Modules"},{"⚿","Superuser"},{"›_","Terminal"},{"⚙","Settings"}};
+  for(String[] t:tabs){Button b=new Button(this);b.setText(t[0]+"\n"+t[1]);b.setTag(t[1]);b.setAllCaps(false);b.setTypeface(font());b.setTextSize(10);b.setTextColor(MUT);b.setBackground(bg(0x00000000,0));b.setPadding(dp(2),dp(4),dp(2),dp(4));b.setMinHeight(dp(52));b.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));b.setContentDescription(t[1]+" tab");b.setOnClickListener(v->show(t[1]));nav.addView(b);}
+  root.addView(navWrap);setContentView(root);}
+ void show(String t){tab=t;showGen++;gatedBtns.clear();gatedBase.clear();gatedExtra.clear();gatedStyle.clear();content.removeAllViews();for(int i=0;i<nav.getChildCount();i++){Button b=(Button)nav.getChildAt(i);boolean sel=t.equals(b.getTag());b.setBackground(bg(0x00000000,0));b.setTextColor(sel?ACC:MUT);}
   if(t.equals("Home"))home();else if(t.equals("Misc"))device();else if(t.equals("Modules"))modules();else if(t.equals("Repos"))repos();else if(t.equals("Superuser"))superuser();else if(t.equals("Terminal"))terminal();else settings();}
 
  void logEvent(String e){if(p.getInt("log_level",1)==0)return;String old=p.getString("timeline","");String ts=new java.text.SimpleDateFormat("MMM d HH:mm",java.util.Locale.US).format(new java.util.Date());String nw=ts+"  "+e+(old.isEmpty()?"":"\n"+old);String[] ls=nw.split("\n");if(ls.length>8)nw=String.join("\n",java.util.Arrays.copyOf(ls,8));p.edit().putString("timeline",nw).apply();}
@@ -181,7 +220,39 @@ public class MainActivity extends Activity{
  // Risk heuristic, explained in UI: scripts/webroot = more surface, pending remove = highest attention
  LinearLayout riskMeter(boolean dis,boolean pend,boolean action,boolean webui){int score=pend?3:(action&&webui)?3:(action||webui)?2:1;String lab=score==3?"▲ Risk: High":score==2?"▲ Risk: Medium":"● Risk: Low";int col=score==3?DANGER:score==2?EMBER:TEAL;LinearLayout r=new LinearLayout(this);r.setGravity(Gravity.CENTER_VERTICAL);r.setPadding(0,dp(6),0,dp(2));r.addView(tv(lab+"  ",12,col,true));for(int i=0;i<3;i++){View seg=new View(this);GradientDrawable gd=new GradientDrawable();gd.setColor(i<score?col:0xFF2A2138);gd.setCornerRadius(dp(4));seg.setBackground(gd);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(36),dp(8));lp.setMargins(dp(2),0,dp(2),0);r.addView(seg,lp);}r.setContentDescription(lab);return r;}
  LinearLayout stepper(String[] steps,int active){LinearLayout r=new LinearLayout(this);r.setPadding(0,dp(8),0,dp(4));for(int i=0;i<steps.length;i++){LinearLayout col=new LinearLayout(this);col.setOrientation(1);col.setGravity(Gravity.CENTER_HORIZONTAL);TextView dot=tv(i<active?"✓":String.valueOf(i+1),13,i<=active?Color.WHITE:MUT,true);dot.setGravity(Gravity.CENTER);GradientDrawable gd=new GradientDrawable();gd.setShape(GradientDrawable.OVAL);if(i<=active){gd.setColors(new int[]{PINK,ACC});}else gd.setColor(0xFF2A2138);gd.setStroke(dp(1),0x66FFFFFF);dot.setBackground(gd);col.addView(dot,new LinearLayout.LayoutParams(dp(30),dp(30)));TextView lb=tv(steps[i],11,i==active?TXT:MUT,i==active);lb.setGravity(Gravity.CENTER);col.addView(lb);r.addView(col,new LinearLayout.LayoutParams(0,-2,1));if(i<steps.length-1){View line=new View(this);line.setBackgroundColor(i<active?TEAL:0xFF2A2138);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(2),1);lp.setMargins(0,dp(15),0,0);r.addView(line,lp);}}return r;}
- void home(){LinearLayout hero=card();homeStatus=tv(Boolean.TRUE.equals(rootGranted)?"● Root granted":Boolean.FALSE.equals(rootGranted)?"✗ Root not granted":"▲ Checking root…",24,Boolean.TRUE.equals(rootGranted)?SUCCESS:Boolean.FALSE.equals(rootGranted)?DANGER:WARNING,true);hero.addView(homeStatus);hero.addView(tv(Build.BRAND+" "+Build.MODEL+"  •  Android "+Build.VERSION.RELEASE+"  •  "+(Build.SUPPORTED_ABIS.length>0?Build.SUPPORTED_ABIS[0]:""),13,MUT,false));hero.addView(tv("Quick toggles",15,TXT,true));hero.addView(toggleRow("Auto-request su on open","auto_su",true));hero.addView(toggleRow("Confirm before root actions","confirm",true));content.addView(hero);
+ void home(){
+  // Concept3 hero: line fox + kanji, ROOT STATUS, moon phase, torii, hairline settings list
+  LinearLayout heroRow=new LinearLayout(this);heroRow.setPadding(dp(20),dp(10),dp(20),0);heroRow.setGravity(Gravity.CENTER_VERTICAL);
+  heroRow.addView(new FoxView(this),new LinearLayout.LayoutParams(0,dp(190),1.6f));
+  LinearLayout kj=new LinearLayout(this);kj.setOrientation(1);kj.setGravity(Gravity.CENTER_HORIZONTAL);
+  TextView kanji=tv("狐",54,TXT,false);kanji.setGravity(Gravity.CENTER);kj.addView(kanji);
+  TextView kt=tv("K I T S U N E",10,MUT,false);kt.setGravity(Gravity.CENTER);kj.addView(kt);
+  View kl=new View(this);kl.setBackgroundColor(ACC);LinearLayout.LayoutParams kll=new LinearLayout.LayoutParams(dp(28),dp(2));kll.setMargins(0,dp(10),0,0);kl.setLayoutParams(kll);kj.addView(kl);
+  heroRow.addView(kj,new LinearLayout.LayoutParams(0,-2,1));content.addView(heroRow);
+  LinearLayout stRow=new LinearLayout(this);stRow.setPadding(dp(20),dp(16),dp(20),0);stRow.setGravity(Gravity.CENTER_VERTICAL);
+  LinearLayout stTx=new LinearLayout(this);stTx.setOrientation(1);
+  stTx.addView(tv("R O O T   S T A T U S",10,MUT,false));
+  homeStatus=tv(Boolean.TRUE.equals(rootGranted)?"Root granted":Boolean.FALSE.equals(rootGranted)?"Root not granted":"Checking root…",27,TXT,false);stTx.addView(homeStatus);
+  stTx.addView(tv(Build.BRAND+" "+Build.MODEL+"  •  Android "+Build.VERSION.RELEASE,12,MUT,false));
+  LinearLayout pillRow=new LinearLayout(this);pillRow.setPadding(0,dp(8),0,0);
+  pillRow.addView(chip(Boolean.TRUE.equals(rootGranted)?"● Active":Boolean.FALSE.equals(rootGranted)?"✗ Inactive":"▲ Checking",Boolean.TRUE.equals(rootGranted)?ACC:DANGER));stTx.addView(pillRow);
+  stRow.addView(stTx,new LinearLayout.LayoutParams(0,-2,1));
+  double mf=moonFrac();LinearLayout moonCol=new LinearLayout(this);moonCol.setOrientation(1);moonCol.setGravity(Gravity.CENTER_HORIZONTAL);
+  TextView mp=tv("MOON PHASE",8,MUT,false);mp.setGravity(Gravity.CENTER);moonCol.addView(mp);
+  moonCol.addView(new MoonView(this,mf),new LinearLayout.LayoutParams(dp(64),dp(64)));
+  TextView mn2=tv(moonName(mf),11,TXT,false);mn2.setGravity(Gravity.CENTER);moonCol.addView(mn2);
+  TextView mi=tv("Illumination "+Math.round((1-Math.cos(2*Math.PI*mf))/2*100)+"%",10,MUT,false);mi.setGravity(Gravity.CENTER);moonCol.addView(mi);
+  stRow.addView(moonCol);content.addView(stRow);
+  content.addView(toriiDivider());
+  LinearLayout setHead=new LinearLayout(this);setHead.setPadding(dp(20),dp(8),dp(20),dp(2));setHead.addView(tv("Settings",16,TXT,false),new LinearLayout.LayoutParams(0,-2,1));
+  TextView all=tv("All",12,ACC,false);all.setClickable(true);all.setOnClickListener(v->show("Settings"));setHead.addView(all);content.addView(setHead);
+  content.addView(listRow("⛨","Root Access","Auto-request su on open",null,"auto_su",true));
+  content.addView(listRow("▤","Modules","Install / enable / disable","Modules",null,true));
+  content.addView(listRow("◎","Superuser","Who has root","Superuser",null,true));
+  content.addView(listRow("◐","Foxfire Theme","Modern Minimal · Lavender","Settings",null,true));
+  content.addView(listRow("✓","Confirm actions","Before root actions",null,"confirm",true));
+  content.addView(listRow("☁","Backup & Restore","Migration + settings","Misc",null,true));
+  content.addView(listRow("ⓘ","About SleekGisk","v"+versionName()+" · Concept 03","Misc",null,true));
   LinearLayout tl=card();tl.addView(tv("Recent changes",16,TXT,true));String hist=p.getString("timeline","");tl.addView(tv(hist.isEmpty()?"No changes yet — module toggles, installs and removals land here.":hist,13,MUT,false));content.addView(tl);
   LinearLayout c=card();c.addView(tv("Magisk",20,TXT,true));TextView info=tv("Checking…",14,MUT,false);homeInfo=info;c.addView(info);
   Button check=btn("Check root / Magisk",true);check.setOnClickListener(v->requestSu());c.addView(check);content.addView(c);
@@ -449,7 +520,7 @@ public class MainActivity extends Activity{
    LinearLayout.LayoutParams bl=new LinearLayout.LayoutParams(0,-2,1);if(i>0)bl.setMargins(dp(6),0,0,0);b.setLayoutParams(bl);
    b.setOnClickListener(v->pick.accept(idx));row.addView(b);}c.addView(row);}
  void settings(){
-  LinearLayout intro=settingCard("Settings","Grouped so related options live together. Everything here is wired; defaults keep the Sleek Neon / Kitsune baseline. Screen: "+sizeClass()+" ("+widthDp()+"dp).");
+  LinearLayout intro=settingCard("Settings","Grouped so related options live together. Everything here is wired; defaults are Concept 03 Modern Minimal Kitsune. Screen: "+sizeClass()+" ("+widthDp()+"dp).");
   // General
   LinearLayout g=settingCard("General","Startup and everyday behavior.");
   String[] startTabs={"Home","Modules","Superuser","Settings"};
@@ -475,7 +546,7 @@ public class MainActivity extends Activity{
   mod.addView(descToggle("Show risk meter","Low plain · Medium action/WebUI · High both or pending removal.","show_risk",true));
   mod.addView(descToggle("Reboot reminder","Remind after enable/disable that changes apply on reboot.","reboot_reminder",true));
   // Appearance
-  LinearLayout ap=settingCard("Appearance","Sleek Neon baseline preserved; AMOLED is the default.");
+  LinearLayout ap=settingCard("Appearance","Modern Minimal Kitsune (Concept 03) is the default; AMOLED true black.");
   choiceRow(ap,"Display mode",new String[]{"AMOLED","Dark","Light"},p.getInt("display_mode",0),i->{p.edit().putInt("display_mode",i).apply();applyTheme();rebuildPreservingScroll("Settings");});
   ap.addView(tv("Theme",15,TXT,true));
   for(int i=0;i<THEMES.length;i++){final int idx=i;

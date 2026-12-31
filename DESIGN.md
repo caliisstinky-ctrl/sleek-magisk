@@ -1,3 +1,6 @@
+## Concept 03 — Modern Minimal Kitsune (v0.5.8, current default)
+Flat true black #000000, card #050508, lavender #A78BFA, muted #9A93B8, hairline dividers, line-art sitting fox, kanji, moon phase, torii divider, hairline list rows, flat 5-tab nav. No gradients/glass dock/hero banner.
+
 # SleekGisk design system — dark yet colorful (v0.5.7)
 
 AMOLED black base so neon accents read as *state*, not decoration. Pink stays a

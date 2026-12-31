@@ -1,5 +1,20 @@
 # SleekGisk release notes
 
+## v0.5.8 — Concept 03 Modern Minimal Kitsune rebuild (Dec 31, 2026)
+- Visibly different layout, not a recolor: flat true-black AMOLED, no hero
+  banner, no floating glass dock, no gradient cards/buttons.
+- Top bar: line-art fox + SleekGisk / MINIMAL, search + overflow, hairline.
+- Home: large single-weight line fox + kanji + KITSUNE, ROOT STATUS /
+  Root granted, Active pill, real computed moon phase + illumination,
+  torii divider, hairline Settings list rows (circle outline icons,
+  lavender toggles, chevrons) wired to real tabs/toggles.
+- Bottom nav: flat black, 5 tabs, lavender selected label.
+- Cards/buttons app-wide: flat #050508, hairline stroke, radius <=14,
+  primary = flat lavender pill. Modern Minimal Kitsune is the new default
+  theme (applied once on upgrade; other themes still selectable).
+- Same package/signer, installs-over v0.5.7, settings kept, no INTERNET.
+  Nothing flashed; on-device verdict pending.
+
 ## v0.5.7 — Settings refined + customization + responsive (Dec 31, 2026)
 - Settings regrouped/deduped: General, Security, Modules, Appearance,
   Accessibility, Backup & updates; one label + description per toggle.
