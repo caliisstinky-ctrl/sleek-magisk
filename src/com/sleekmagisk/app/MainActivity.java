@@ -216,7 +216,7 @@ public class MainActivity extends Activity{
   nav=null;setContentView(root);} // no bottom tabs: home rows + top bar navigate
  void show(String t){tab=t;showGen++;gatedBtns.clear();gatedBase.clear();gatedExtra.clear();gatedStyle.clear();content.removeAllViews();
   if(!t.equals("Home")){LinearLayout back=new LinearLayout(this);back.setPadding(dp(16),dp(6),dp(16),0);Button bb=btn("\u2039  Home",false);bb.setLayoutParams(new LinearLayout.LayoutParams(dp(120),-2));bb.setOnClickListener(v->show("Home"));back.addView(bb);content.addView(back);}
-  if(t.equals("Home"))home();else if(t.equals("Search"))searchScreen();else if(t.equals("Presets"))presetsScreen();else if(t.equals("Backup"))backupScreen();else if(t.equals("About"))aboutScreen();else if(t.equals("Device")||t.equals("Misc"))device();else if(t.equals("Modules"))modules();else if(t.equals("Repos"))repos();else if(t.equals("Superuser"))superuser();else if(t.equals("Terminal"))terminal();else settings();}
+  if(t.equals("Home"))home();else if(t.equals("Search"))searchScreen();else if(t.equals("Presets"))presetsScreen();else if(t.equals("Backup"))backupScreen();else if(t.equals("About"))aboutScreen();else if(t.equals("Device")||t.equals("Misc"))device();else if(t.equals("Modules"))modules();else if(t.equals("Repos"))repos();else if(t.equals("Superuser"))superuser();else if(t.equals("AddSu"))addSuScreen();else if(t.equals("Terminal"))terminal();else settings();}
 
  void logEvent(String e){if(p.getInt("log_level",1)==0)return;String old=p.getString("timeline","");String ts=new java.text.SimpleDateFormat("MMM d HH:mm",java.util.Locale.US).format(new java.util.Date());String nw=ts+"  "+e+(old.isEmpty()?"":"\n"+old);String[] ls=nw.split("\n");if(ls.length>8)nw=String.join("\n",java.util.Arrays.copyOf(ls,8));p.edit().putString("timeline",nw).apply();}
  LinearLayout toggleRow(String label,String key,boolean def){LinearLayout r=new LinearLayout(this);r.setGravity(Gravity.CENTER_VERTICAL);r.addView(tv(label,14,TXT,false),new LinearLayout.LayoutParams(0,-2,1));Switch sw=new Switch(this);styleSwitch(sw);sw.setContentDescription(label);sw.setChecked(p.getBoolean(key,def));sw.setOnCheckedChangeListener((v,chk)->p.edit().putBoolean(key,chk).apply());r.addView(sw);return r;}
@@ -411,7 +411,7 @@ public class MainActivity extends Activity{
   return c;}
 
  LinearLayout parityCard(){LinearLayout c=card();c.addView(tv("Parity — Magisk + forks, honest",18,TXT,true));
-  c.addView(tv("✓ Real here: modules install/enable/disable/remove/action, WebUI detect, root shell terminal, su popup+log, read-only policies, denylist status/count (migration), logs, reboot grid, device/root-method detect + compat grey, bundled repo catalog Chinese→English, 3 dev made presets + simple themes, Monet, fades, banners, migration preflight/backup/verify.\n✓ In SleekGisk fork (unflashed): daemon, boot/init_boot patch, upstream superuser/modules.\n✗ Not yet real: SuList (Delta), App Profile (KernelSU), KPM (APatch), OTA boot streaming, timed-grant UI, live repo fetch (companion no-INTERNET by design), full TTY/ANSI terminal (companion = 1-command shell), policy editing (official/fork owns it).\nBy design, never: root-hiding, DenyList/HMA configuring, integrity/keybox bypass.",13,MUT,false));return c;}
+  c.addView(tv("✓ Real here: modules install/enable/disable/remove/action, WebUI detect, root shell terminal, su popup+log, add/edit/remove policies, denylist status/count (migration), logs, reboot grid, device/root-method detect + compat grey, bundled repo catalog Chinese→English, 3 dev made presets + simple themes, Monet, fades, banners, migration preflight/backup/verify.\n✓ In SleekGisk fork (unflashed): daemon, boot/init_boot patch, upstream superuser/modules.\n✗ Not yet real: SuList (Delta), App Profile (KernelSU), KPM (APatch), OTA boot streaming, timed-grant UI, live repo fetch (companion no-INTERNET by design), full TTY/ANSI terminal (companion = 1-command shell), timed grants in companion (forever only here).\nBy design, never: root-hiding, DenyList/HMA configuring, integrity/keybox bypass.",13,MUT,false));return c;}
  void device(){LinearLayout c=card();c.addView(tv("Device & root combos",20,TXT,true));
   String model=Build.MODEL,dev=Build.DEVICE,brand=Build.BRAND,rel=Build.VERSION.RELEASE;int api=Build.VERSION.SDK_INT;
   String kernel=System.getProperty("os.version","?");String arch=Build.SUPPORTED_ABIS.length>0?Build.SUPPORTED_ABIS[0]:"?";
@@ -466,7 +466,7 @@ public class MainActivity extends Activity{
  TextView chip(String text,int col){TextView t=tv(text,12,col,true);GradientDrawable cd=new GradientDrawable();cd.setColor(blend(BG,col,0.22f));cd.setCornerRadius(dp(12));cd.setStroke(dp(1),alpha(col,0x88));t.setBackground(cd);t.setPadding(dp(10),dp(4),dp(10),dp(4));return t;}
  void superuser(){final int gen=showGen;
   LinearLayout head=card();head.addView(tv("Superuser",20,TXT,true));
-  head.addView(tv("Who has root, who got told no. Grant/revoke stays in official Magisk — this list is read-only, no fake switches.",13,MUT,false));
+  head.addView(tv("Who has root, who got told no. Add an app below, or tap any row to allow, deny, or remove its policy. Writes go to Magisk and are verified by re-reading the policy.",13,MUT,false));
   final LinearLayout chips=new LinearLayout(this);chips.setPadding(0,dp(8),0,dp(2));
   chips.addView(chip("loading…",MUT));head.addView(chips);
   LinearLayout btnRow=new LinearLayout(this);
@@ -474,7 +474,9 @@ public class MainActivity extends Activity{
   Button test=btn("Test su popup",false);LinearLayout.LayoutParams tl=new LinearLayout.LayoutParams(0,-2,1);tl.setMargins(dp(8),0,0,0);test.setLayoutParams(tl);
   test.setOnClickListener(v->{if(!p.getBoolean("su_popup",true)){toast("Su popup disabled in Settings");return;}
    Intent i=new Intent(this,SuRequestActivity.class);i.putExtra("package",getPackageName());i.putExtra("uid",android.os.Process.myUid());startActivity(i);});btnRow.addView(test);
-  head.addView(btnRow);content.addView(head);
+  head.addView(btnRow);
+  Button add=gateP(btn("+  Add app to Superuser",true));add.setOnClickListener(v->show("AddSu"));head.addView(add);
+  content.addView(head);
   // Roast card
   LinearLayout rc=card();rc.addView(tv("🔥 Roast repeat su calls",16,TXT,true));
   rc.addView(tv("Already-allowed app calls su again? It gets roasted. Fires in the Sleek prompt, and when a new granted call lands in Magisk's log while you're on this tab. Magisk's daemon owns real interception, so no roast can pop over other apps.",13,MUT,false));
@@ -515,7 +517,7 @@ public class MainActivity extends Activity{
     chips.addView(chip("✓ "+allowed+" allowed",SUCCESS));
     TextView sp=tv("  ",12,MUT,false);chips.addView(sp);chips.addView(chip("✗ "+denied+" denied",PINK));
     if(suPolicies.isEmpty()){polList.removeAllViews();
-     polList.addView(tv(looksLikeSuFailure(o)||!o.contains("__SLEEK_DONE__")?"No readable policies — grant SleekGisk root in Magisk, then Refresh.":"No policies yet. Apps that ask for root will show up here after you decide in Magisk.",14,MUT,false));}
+     polList.addView(tv(looksLikeSuFailure(o)||!o.contains("__SLEEK_DONE__")?"No readable policies — grant SleekGisk root in Magisk, then Refresh.":"No policies yet. Tap + Add app above to pre-authorize one, or apps that ask for root will show up here after you decide.",14,MUT,false));}
     else renderPolicies(polList);
     renderCalls(callList,logPart,suPolicies);});}
  void renderPolicies(LinearLayout list){list.removeAllViews();int shown=0;
@@ -531,9 +533,76 @@ public class MainActivity extends Activity{
    LinearLayout right=new LinearLayout(this);right.setOrientation(1);right.setGravity(Gravity.END);
    right.addView(chip(allow?"✓ Allowed":"✗ Denied",allow?SUCCESS:PINK));
    right.addView(tv(untilLabel(r[3]),11,MUT,false));row.addView(right);
+   final String fpkg=pkg;final int fuid=uid;final boolean fallow=allow;
+   row.setClickable(true);row.setOnClickListener(v->editPolicy(fuid,fpkg,fallow,true));
    list.addView(row);
    View div=new View(this);div.setBackgroundColor(alpha(ACC,0x33));list.addView(div,new LinearLayout.LayoutParams(-1,dp(1)));}
   if(shown==0)list.addView(tv("Nothing in this filter.",14,MUT,false));}
+
+ // --- Superuser add/edit: writes Magisk policies table, verifies by re-read ---
+ static boolean validPkg(String pkg){return pkg!=null&&pkg.matches("[A-Za-z0-9._]+")&&pkg.contains(".");}
+ static String policyWriteCmd(int uid,String pkg,int policy){
+  // Full Magisk schema first, 4-column fallback, then echo the stored row for verification.
+  return "magisk --sqlite \"INSERT OR REPLACE INTO policies(uid,package_name,policy,until,logging,notification) VALUES("+uid+",'"+pkg+"',"+policy+",0,1,1);\" 2>/dev/null; "
+   +"row=$(magisk --sqlite 'SELECT uid,package_name,policy,until FROM policies WHERE uid="+uid+";' 2>/dev/null); "
+   +"case \"$row\" in *\"|"+policy+"|\"*) ;; *) magisk --sqlite \"INSERT OR REPLACE INTO policies(uid,package_name,policy,until) VALUES("+uid+",'"+pkg+"',"+policy+",0);\" 2>/dev/null;; esac; "
+   +"echo __SLEEK_POLICY__; magisk --sqlite 'SELECT uid,package_name,policy,until FROM policies WHERE uid="+uid+";' 2>/dev/null; echo __SLEEK_DONE__";}
+ static String policyDeleteCmd(int uid){
+  return "magisk --sqlite 'DELETE FROM policies WHERE uid="+uid+";' 2>/dev/null; echo __SLEEK_POLICY__; "
+   +"magisk --sqlite 'SELECT uid,package_name,policy,until FROM policies WHERE uid="+uid+";' 2>/dev/null; echo __SLEEK_DONE__";}
+ void editPolicy(int uid,String pkg,boolean currentlyAllowed,boolean exists){
+  if(uid<0||!validPkg(pkg)){toast("Can't edit this entry (no valid uid/package).");return;}
+  String label=appLabel(pkg,uid);
+  String[] items=exists?new String[]{"✓ Allow root (forever)","✗ Deny root (forever)","Remove policy (ask again next time)"}
+                       :new String[]{"✓ Allow root (forever)","✗ Deny root (forever)"};
+  new AlertDialog.Builder(this).setTitle(label)
+   .setMessage(pkg+"  •  uid "+uid+(exists?"\nCurrently: "+(currentlyAllowed?"Allowed":"Denied"):"\nNo policy yet."))
+   .setItems(items,(d,w)->{
+    if(w==2){confirm("Remove policy for "+label+"?","Magisk will ask again next time it requests root.",()->writePolicy(uid,pkg,-1,label));}
+    else if(w==0){confirm("Allow root for "+label+"?","It will get root forever without asking. Only allow apps you trust.",()->writePolicy(uid,pkg,1,label));}
+    else writePolicy(uid,pkg,0,label);})
+   .setNegativeButton("Cancel",null).show();}
+ void writePolicy(int uid,String pkg,int policy,String label){
+  toast(policy<0?"Removing policy…":policy==1?"Allowing "+label+"…":"Denying "+label+"…");
+  run(policy<0?policyDeleteCmd(uid):policyWriteCmd(uid,pkg,policy),o->{
+   String part=o;int i=o.indexOf("__SLEEK_POLICY__");if(i>=0)part=o.substring(i);
+   java.util.List<String[]> rows=parsePolicies(part);
+   boolean ok=policy<0?rows.isEmpty():(rows.size()==1&&rows.get(0)[1].equals(pkg)&&rows.get(0)[2].equals(String.valueOf(policy)));
+   if(ok){logEvent((policy<0?"Removed su policy for ":policy==1?"Allowed root for ":"Denied root for ")+label);
+    toast(policy<0?"Policy removed ✓":policy==1?label+" allowed ✓":label+" denied ✓");show("Superuser");}
+   else toast("Write didn't verify — grant SleekGisk root in Magisk, then retry. "+(looksLikeSuFailure(o)?"(su failed)":""));});}
+ void addSuScreen(){
+  LinearLayout head=card();head.addView(tv("Add to Superuser",20,TXT,true));
+  head.addView(tv("Pick an app, then Allow or Deny. Apps already in the list show their current policy — tap to change it.",13,MUT,false));
+  EditText q=new EditText(this);q.setHint("Search apps…");q.setTextColor(TXT);q.setTypeface(font());styleInput(q);head.addView(q);content.addView(head);
+  final LinearLayout list=new LinearLayout(this);list.setOrientation(1);content.addView(list);
+  // Installed apps: user apps first, then system; hide SleekGisk itself
+  java.util.List<android.content.pm.ApplicationInfo> apps=new java.util.ArrayList<>();
+  try{for(android.content.pm.ApplicationInfo ai:getPackageManager().getInstalledApplications(0)){
+   if(ai.packageName.equals(getPackageName()))continue;apps.add(ai);}}catch(Exception ignored){}
+  java.util.Collections.sort(apps,(a,b)->{boolean sa=(a.flags&android.content.pm.ApplicationInfo.FLAG_SYSTEM)!=0,sb=(b.flags&android.content.pm.ApplicationInfo.FLAG_SYSTEM)!=0;
+   if(sa!=sb)return sa?1:-1;return appLabel(a.packageName,a.uid).compareToIgnoreCase(appLabel(b.packageName,b.uid));});
+  java.util.Map<Integer,String[]> byUid=new java.util.HashMap<>();
+  for(String[] r:suPolicies){try{byUid.put(Integer.parseInt(r[0]),r);}catch(Exception ignored){}}
+  Runnable render=()->{list.removeAllViews();String query=q.getText().toString().trim().toLowerCase();int shown=0;
+   for(android.content.pm.ApplicationInfo ai:apps){String label=appLabel(ai.packageName,ai.uid);
+    if(!query.isEmpty()&&!(label+" "+ai.packageName).toLowerCase().contains(query))continue;
+    if(++shown>150){list.addView(tv("  …search to narrow the list",13,MUT,false));break;}
+    LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(20),dp(10),dp(20),dp(10));
+    ImageView iv=new ImageView(this);try{iv.setImageDrawable(getPackageManager().getApplicationIcon(ai.packageName));}catch(Exception e){iv.setImageResource(android.R.drawable.sym_def_app_icon);}
+    row.addView(iv,new LinearLayout.LayoutParams(dp(42),dp(42)));
+    LinearLayout mid=new LinearLayout(this);mid.setOrientation(1);mid.setPadding(dp(12),0,dp(8),0);
+    mid.addView(tv(label,15,TXT,false));mid.addView(tv(ai.packageName+"  •  uid "+ai.uid,11,MUT,false));
+    row.addView(mid,new LinearLayout.LayoutParams(0,-2,1));
+    String[] cur=byUid.get(ai.uid);
+    row.addView(cur!=null?chip("1".equals(cur[2])?"✓ Allowed":"✗ Denied","1".equals(cur[2])?SUCCESS:PINK):tv("+",20,ACC,false));
+    final int fuid=ai.uid;final String fpkg=ai.packageName;final boolean fallow=cur!=null&&"1".equals(cur[2]);
+    row.setClickable(true);row.setOnClickListener(v->editPolicy(fuid,fpkg,fallow,cur!=null));
+    list.addView(row);
+    LinearLayout hl=new LinearLayout(this);hl.setPadding(dp(20),0,dp(20),0);hl.addView(hairline());list.addView(hl);}
+   if(shown==0)list.addView(tv("  No apps match.",14,MUT,false));};
+  q.addTextChangedListener(new android.text.TextWatcher(){public void afterTextChanged(android.text.Editable e){render.run();}public void beforeTextChanged(CharSequence a,int b,int c,int d){}public void onTextChanged(CharSequence a,int b,int c,int d){}});
+  render.run();}
  void renderCalls(LinearLayout list,String logPart,java.util.List<String[]> policies){list.removeAllViews();
   // Magisk logs table if present: map columns from schema, rows pipe-separated
   java.util.List<String[]> calls=new java.util.ArrayList<>();
@@ -591,25 +660,50 @@ public class MainActivity extends Activity{
   c.addView(out);content.addView(c);}
  void rebuildPreservingScroll(String t){int y=scrollView!=null?scrollView.getScrollY():0;build();show(t);if(scrollView!=null)scrollView.post(()->scrollView.scrollTo(0,y));}
  LinearLayout previewRow(String label,boolean sel,int[] cols,Runnable pick){
-  LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(0,dp(2),0,dp(2));
-  View pill=new View(this);GradientDrawable gd=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,cols);gd.setCornerRadius(dp(9));gd.setStroke(dp(1),0x55FFFFFF);pill.setBackground(gd);
-  LinearLayout.LayoutParams pl=new LinearLayout.LayoutParams(dp(44),dp(18));pl.setMargins(dp(2),0,dp(8),0);row.addView(pill,pl);
-  Button b=btn((sel?"● ":"○ ")+label,sel);b.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
-  b.setOnClickListener(v->pick.run());row.addView(b);return row;}
+  // Same hairline row language as Home: swatch, label, check/chevron. No giant buttons.
+  LinearLayout wrap=new LinearLayout(this);wrap.setOrientation(1);
+  LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(0,dp(11),0,dp(11));
+  View pill=new View(this);GradientDrawable gd=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,cols);gd.setCornerRadius(dp(999));gd.setStroke(dp(1),alpha(MUT,0x44));pill.setBackground(gd);
+  LinearLayout.LayoutParams pl=new LinearLayout.LayoutParams(dp(40),dp(16));pl.setMargins(0,0,dp(12),0);row.addView(pill,pl);
+  row.addView(tv(label,14,sel?TXT:MUT,sel),new LinearLayout.LayoutParams(0,-2,1));
+  row.addView(tv(sel?"✓":"›",16,sel?ACC:MUT,false));
+  row.setClickable(true);row.setOnClickListener(v->pick.run());
+  wrap.addView(row);wrap.addView(hairline());return wrap;}
  // --- Settings v0.5.7: grouped, deduped, every row wired ---
- LinearLayout settingCard(String title,String desc){LinearLayout c=card();c.addView(tv(title,18,TXT,true));if(desc!=null&&!desc.isEmpty())c.addView(tv(desc,12,MUT,false));content.addView(c);return c;}
- LinearLayout descToggle(String label,String desc,String key,boolean def){LinearLayout r=new LinearLayout(this);r.setOrientation(1);r.setPadding(0,dp(8),0,dp(4));
-  LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.addView(tv(label,15,TXT,true),new LinearLayout.LayoutParams(0,-2,1));
+ LinearLayout settingCard(String title,String desc){
+  // Match Home: flat section, small header, hairline — glass card only on glass presets.
+  if(preset()!=0){LinearLayout c=card();c.addView(tv(title,17,TXT,true));if(desc!=null&&!desc.isEmpty())c.addView(tv(desc,12,MUT,false));content.addView(c);return c;}
+  LinearLayout c=new LinearLayout(this);c.setOrientation(1);c.setPadding(dp(20),dp(16),dp(20),dp(4));
+  int side=wide()?Math.max(dp(20),(getResources().getDisplayMetrics().widthPixels-dp(840))/2):dp(20);
+  c.setPadding(side,dp(16),side,dp(4));
+  c.addView(tv(title.toUpperCase(),11,ACC,true));
+  if(desc!=null&&!desc.isEmpty())c.addView(tv(desc,12,MUT,false));
+  LinearLayout hl=new LinearLayout(this);hl.setPadding(0,dp(8),0,0);hl.addView(hairline());c.addView(hl);
+  content.addView(c);return c;}
+ LinearLayout descToggle(String label,String desc,String key,boolean def){
+  LinearLayout wrap=new LinearLayout(this);wrap.setOrientation(1);
+  LinearLayout r=new LinearLayout(this);r.setGravity(Gravity.CENTER_VERTICAL);r.setPadding(0,dp(11),0,dp(11));
+  LinearLayout tx=new LinearLayout(this);tx.setOrientation(1);
+  tx.addView(tv(label,15,TXT,false));
+  if(desc!=null&&!desc.isEmpty())tx.addView(tv(desc,12,MUT,false));
+  r.addView(tx,new LinearLayout.LayoutParams(0,-2,1));
   Switch sw=new Switch(this);styleSwitch(sw);sw.setContentDescription(label);sw.setChecked(p.getBoolean(key,def));
-  sw.setOnCheckedChangeListener((v,chk)->p.edit().putBoolean(key,chk).apply());top.addView(sw);r.addView(top);
-  if(desc!=null&&!desc.isEmpty())r.addView(tv(desc,12,MUT,false));return r;}
+  sw.setOnCheckedChangeListener((v,chk)->p.edit().putBoolean(key,chk).apply());r.addView(sw);
+  wrap.addView(r);wrap.addView(hairline());return wrap;}
  void choiceRow(LinearLayout c,String label,String[] options,int sel,java.util.function.IntConsumer pick){
-  c.addView(tv(label,15,TXT,true));LinearLayout row=new LinearLayout(this);row.setPadding(0,dp(4),0,dp(8));
-  for(int i=0;i<options.length;i++){final int idx=i;Button b=btn((sel==i?"● ":"○ ")+options[i],sel==i);
-   LinearLayout.LayoutParams bl=new LinearLayout.LayoutParams(0,-2,1);if(i>0)bl.setMargins(dp(6),0,0,0);b.setLayoutParams(bl);
-   b.setOnClickListener(v->pick.accept(idx));row.addView(b);}c.addView(row);}
+  LinearLayout wrap=new LinearLayout(this);wrap.setOrientation(1);wrap.setPadding(0,dp(11),0,0);
+  wrap.addView(tv(label,15,TXT,false));
+  LinearLayout row=new LinearLayout(this);row.setPadding(0,dp(8),0,dp(11));
+  for(int i=0;i<options.length;i++){final int idx=i;boolean on=sel==i;
+   Button b=new Button(this);b.setText(options[i]);b.setAllCaps(false);b.setTextSize(13);b.setTypeface(font());
+   b.setTextColor(on?Color.WHITE:MUT);b.setMinHeight(dp(40));b.setPadding(dp(6),dp(6),dp(6),dp(6));
+   if(on)b.setBackground(gradBg(999));
+   else{GradientDrawable gd=new GradientDrawable();gd.setColor(0x00000000);gd.setCornerRadius(dp(999));gd.setStroke(dp(1),alpha(MUT,0x55));b.setBackground(gd);}
+   LinearLayout.LayoutParams bl=new LinearLayout.LayoutParams(0,dp(40),1);if(i>0)bl.setMargins(dp(6),0,0,0);b.setLayoutParams(bl);
+   b.setOnClickListener(v->pick.accept(idx));row.addView(b);}
+  wrap.addView(row);wrap.addView(hairline());c.addView(wrap);}
  void settings(){
-  LinearLayout intro=settingCard("Settings","Grouped so related options live together. Everything here is wired; defaults are Concept 03 Modern Minimal Kitsune. Screen: "+sizeClass()+" ("+widthDp()+"dp).");
+  LinearLayout intro=settingCard("Settings",PRESETS[preset()]+"  •  v"+versionName()+"  •  "+sizeClass()+" ("+widthDp()+"dp). Everything here is wired.");
   // General
   LinearLayout g=settingCard("General","Startup and everyday behavior.");
   String[] startTabs={"Home","Modules","Superuser","Settings"};
@@ -618,14 +712,14 @@ public class MainActivity extends Activity{
   g.addView(descToggle("Auto-request su on open","Grab su each launch so root state is real, not stale.","auto_su",true));
   g.addView(descToggle("Confirm before root actions","Ask before reboot, module changes and destructive terminal commands.","confirm",true));
   // Security
-  LinearLayout sec=settingCard("Security","Superuser prompt behavior. Magisk still owns real grant/revoke; these control SleekGisk's own prompt + log.");
+  LinearLayout sec=settingCard("Security","Superuser prompt behavior. Add/edit real policies in Superuser; these control SleekGisk's own prompt + log.");
   sec.addView(descToggle("Sleek su prompt UI","Enable the Sleek prompt (test it in Superuser).","su_popup",true));
   sec.addView(descToggle("Roast repeat su calls","Already-allowed apps asking again get roasted instead of prompted.","su_roast",true));
   int[] timeouts={5,10,20,30};int tSel=java.util.Arrays.binarySearch(timeouts,p.getInt("su_timeout",10));if(tSel<0)tSel=1;
   choiceRow(sec,"Su prompt auto-deny after",new String[]{"5s","10s","20s","30s"},tSel,i->{p.edit().putInt("su_timeout",timeouts[i]).apply();rebuildPreservingScroll("Settings");});
   choiceRow(sec,"Unknown app default",new String[]{"Ask me","Auto-deny"},p.getInt("su_default",0),i->{p.edit().putInt("su_default",i).apply();rebuildPreservingScroll("Settings");});
   int localPolicies=0;for(String k:p.getAll().keySet())if(k.startsWith("policy_"))localPolicies++;
-  sec.addView(tv("Saved Sleek prompt choices: "+localPolicies+" app(s). Per-app Magisk policies are read-only in Superuser.",12,MUT,false));
+  sec.addView(tv("Saved Sleek prompt choices: "+localPolicies+" app(s). Per-app Magisk policies can be added/edited in Superuser.",12,MUT,false));
   Button clrPol=btn("Forget saved prompt choices",false);clrPol.setOnClickListener(v->confirm("Forget saved choices?","Clears Sleek prompt choices only. Magisk policies untouched.",()->{SharedPreferences.Editor e=p.edit();for(String k:new java.util.ArrayList<>(p.getAll().keySet()))if(k.startsWith("policy_"))e.remove(k);e.apply();rebuildPreservingScroll("Settings");}));sec.addView(clrPol);
   choiceRow(sec,"Logging level",new String[]{"Off","Basic","Verbose"},p.getInt("log_level",1),i->{p.edit().putInt("log_level",i).apply();rebuildPreservingScroll("Settings");});
   sec.addView(tv("Off = no timeline entries. Basic = changes timeline. Verbose = basic + su log kept longer in Superuser.",12,MUT,false));

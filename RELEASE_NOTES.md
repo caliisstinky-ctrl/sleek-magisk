@@ -1,5 +1,24 @@
 # SleekGisk release notes
 
+## v0.6.2 — Superuser add/edit + settings match the app (Dec 31, 2026)
+- Superuser finally has an add option: "+ Add app to Superuser" opens a
+  searchable installed-app picker (user apps first, current policy shown).
+  Pick Allow / Deny (forever), with a confirm before allowing root.
+- Tap any existing policy row to allow, deny, or remove it (remove = Magisk
+  asks again next time). Writes go to Magisk's policies table via
+  `magisk --sqlite` and are verified by re-reading the stored row — the UI
+  only claims success when the row matches.
+- Settings UI now matches the rest of the app: flat hairline sections with
+  small lavender headers (glass cards kept on Kyubi/Mischief presets),
+  hairline toggle rows, compact pill choices instead of giant buttons, and
+  theme/preset rows as swatch + label + check. Dialog accent matched to
+  lavender on black.
+- QUERY_ALL_PACKAGES added so the add picker can actually list installed
+  apps. Still no INTERNET.
+- Same package/signer, installs-over v0.6.1, settings kept. Nothing
+  flashed; on-device verdict pending (add a harmless app, check it lands
+  in the list, then remove it).
+
 ## v0.6.1 — Top search / menu fixed, no submenu cluster (Dec 31, 2026)
 - Top search now opens a real Search screen (presets, simple themes,
   modules, superuser, terminal, repos, backup, device, about, settings)

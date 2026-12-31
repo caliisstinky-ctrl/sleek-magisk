@@ -12,7 +12,7 @@ HMA configuring in Sleek by design.
 | Module Action script | yes v31 terminal | yes ▶ Action (output toast) | yes upstream |
 | Module WebUI | KSU/APatch/MMRL | detects webroot, points to manager | n/a |
 | Terminal | v31 TTY/ANSI | root shell tab (1 cmd, quick chips) | upstream terminal if base v31* |
-| Superuser policies | pre-auth + timed | read-only policy list + Sleek popup/log | yes upstream |
+| Superuser policies | pre-auth + timed | add/edit/remove policy list + Sleek popup/log | yes upstream |
 | SuList (Sleek) | allowlist mode | no | no |
 | App Profile (KSU) | per-app limits | no | no |
 | KPM kernel modules (APatch) | yes | no | no |

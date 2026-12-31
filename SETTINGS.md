@@ -3,7 +3,7 @@
 Baseline preserved: Sleek Neon/Kitsune theme, AMOLED default, Poppins Regular,
 radius-24 glass cards, pink→violet primary. All additions optional, defaults
 match previous behavior. Core Magisk-equivalent flows unchanged (root check,
-module install/enable/disable/remove/action, read-only policies, su prompt/log,
+module install/enable/disable/remove/action, add/edit/remove policies, su prompt/log,
 terminal, reboot, migration). Grant/revoke stays in official Magisk.
 
 ## Refined (deduped / regrouped / relabeled)
