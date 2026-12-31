@@ -1,15 +1,12 @@
 # SleekViper release notes
 
-## v0.1.0 — Kitsune companion + module matching (Dec 31, 2026)
-- New app: Modern Minimal Kitsune UI (true black, lavender, hairlines,
-  Poppins Regular), clean tabs Home / EQ / Effects / Module / Settings —
-  no cluster menus, no dead settings.
-- EQ: 10 bands, 8 presets (Flat, Bass Boost, V-Shape, Vocal, Night,
-  Podcast, Treble, Warm), custom detection, copy preset.
-- Effects: Bass, Clarity, Field Surround, Stereo Imager, Reverberation,
-  Compressor, Limiter, Tube — toggle + amount each, saved instantly.
-- Module matching for Magisk/SleekGisk: RE-AIDL vs legacy family table,
-  installed ViPER/Magisk/SleekGisk detection, read-only root module list,
-  open SleekGisk/Magisk handoff, module-zip picker with install steps.
-- Original code/UI; upstream ViPER DSP not bundled. No INTERNET.
-  Not device-tested; on-device verdict pending.
+## 2.1.2-sleek.1 — FULL FORK (2026-12-31)
+- Real ViPER DSP controls: full fork of ViPER4Android 2.1.2 (likelikeslike, GPL-3.0), not the companion profile layer.
+- Modern Minimal Kitsune: AMOLED true black, lavender #A78BFA, pink accent, hairlines, Poppins Regular, fox icon, SleekViper label.
+- Settings -> Module matching: required module family from detected HAL (RE-AIDL vs legacy), driver status, install via Magisk/SleekGisk then reboot, never mix AIDL + legacy.
+- Package kept com.llsl.viper4android for module/effect-panel matching. Signer differs from upstream: uninstall upstream ViPER first (export presets first).
+- Built release (R8 minified, 3.9 MB) on upstream toolchain compileSdk 37.1 / AGP 9.5.3 / Gradle 9.9.3.
+- By Cali. GPL-3.0, upstream credit retained.
+
+## 0.1.0 companion (superseded)
+- Kitsune companion EQ/effects/module-matching layer. Replaced by full fork above.
