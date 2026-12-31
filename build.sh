@@ -13,7 +13,7 @@ cp "$OUT/unsigned.apk" "$OUT/with-dex.apk"; (cd "$OUT/dex" && zip -q ../with-dex
 "$BT/zipalign" -f 4 "$OUT/with-dex.apk" "$OUT/aligned.apk"
 if [ ! -f debug.keystore ]; then cp "$HOME/workspace/sleek-mail/debug.keystore" debug.keystore 2>/dev/null || keytool -genkeypair -keystore debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Cali,C=US"; fi
 mkdir -p "$HOME/workspace/your_files"
-"$BT/apksigner" sign --ks debug.keystore --ks-pass pass:android --key-pass pass:android --out "$HOME/workspace/your_files/sleekgisk-v0.5.8.apk" "$OUT/aligned.apk"
-"$BT/apksigner" verify --verbose "$HOME/workspace/your_files/sleekgisk-v0.5.8.apk"
-"$BT/aapt2" dump badging "$HOME/workspace/your_files/sleekgisk-v0.5.8.apk" | head -8
-sha256sum "$HOME/workspace/your_files/sleekgisk-v0.5.8.apk"; ls -l "$HOME/workspace/your_files/sleekgisk-v0.5.8.apk"
+"$BT/apksigner" sign --ks debug.keystore --ks-pass pass:android --key-pass pass:android --out "$HOME/workspace/your_files/sleekgisk-v0.5.9.apk" "$OUT/aligned.apk"
+"$BT/apksigner" verify --verbose "$HOME/workspace/your_files/sleekgisk-v0.5.9.apk"
+"$BT/aapt2" dump badging "$HOME/workspace/your_files/sleekgisk-v0.5.9.apk" | head -8
+sha256sum "$HOME/workspace/your_files/sleekgisk-v0.5.9.apk"; ls -l "$HOME/workspace/your_files/sleekgisk-v0.5.9.apk"

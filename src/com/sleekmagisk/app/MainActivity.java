@@ -182,6 +182,7 @@ public class MainActivity extends Activity{
    float off=(float)((frac<0.5?1-frac*2:frac*2-1)*2*r*0.85f);float sx=frac<0.5?cx-off:cx+off;cv.drawCircle(sx,cy,r-2,sh);cv.restore();}}
  static double moonFrac(){double syn=29.53058867;double days=(System.currentTimeMillis()/86400000.0)-19723.0;double age=((days%syn)+syn)%syn;return age/syn;}
  static String moonName(double f){String[]n={"New Moon","Waxing Crescent","First Quarter","Waxing Gibbous","Full Moon","Waning Gibbous","Last Quarter","Waning Crescent"};return n[(int)Math.floor(((f+0.0625)%1)*8)];}
+ ImageView assetImg(String n){ImageView v=new ImageView(this);try{v.setImageBitmap(BitmapFactory.decodeStream(getAssets().open(n)));}catch(Exception e){}v.setScaleType(ImageView.ScaleType.FIT_CENTER);return v;}
  View hairline(){View v=new View(this);v.setBackgroundColor(alpha(MUT,0x2E));v.setLayoutParams(new LinearLayout.LayoutParams(-1,dp(1)));return v;}
  LinearLayout toriiDivider(){LinearLayout r=new LinearLayout(this);r.setGravity(Gravity.CENTER_VERTICAL);r.setPadding(dp(20),dp(14),dp(20),dp(6));
   View a=new View(this);a.setBackgroundColor(alpha(MUT,0x44));r.addView(a,new LinearLayout.LayoutParams(0,dp(1),1));
@@ -199,10 +200,10 @@ public class MainActivity extends Activity{
  void build(){stopFade();root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(BG);
   // Concept3 top bar: line fox, SleekGisk / MINIMAL, search, overflow — flat black, no hero banner
   LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setPadding(dp(18),dp(14),dp(18),dp(10));
-  top.addView(new FoxView(this),new LinearLayout.LayoutParams(dp(38),dp(38)));
+  top.addView(assetImg("kitsune-logo.png"),new LinearLayout.LayoutParams(dp(40),dp(40)));
   LinearLayout ttl=new LinearLayout(this);ttl.setOrientation(1);ttl.setPadding(dp(10),0,0,0);
   ttl.addView(tv("SleekGisk",18,TXT,false));TextView mn=tv("M I N I M A L",9,MUT,false);ttl.addView(mn);top.addView(ttl,new LinearLayout.LayoutParams(0,-2,1));
-  status=tv("",11,MUT,false);top.addView(status);
+  status=tv("",11,MUT,false);status.setVisibility(View.GONE);top.addView(status);
   Button search=new Button(this);search.setText("⌕");search.setTextSize(20);search.setTextColor(TXT);search.setBackground(bg(0x00000000,999));search.setContentDescription("Search modules");search.setOnClickListener(v->show("Repos"));top.addView(search,new LinearLayout.LayoutParams(dp(44),dp(44)));
   Button more=new Button(this);more.setText("···");more.setTextSize(18);more.setTextColor(TXT);more.setBackground(bg(0x00000000,999));more.setContentDescription("Settings");more.setOnClickListener(v->show("Settings"));top.addView(more,new LinearLayout.LayoutParams(dp(44),dp(44)));
   root.addView(top);root.addView(hairline());
@@ -222,18 +223,12 @@ public class MainActivity extends Activity{
  LinearLayout stepper(String[] steps,int active){LinearLayout r=new LinearLayout(this);r.setPadding(0,dp(8),0,dp(4));for(int i=0;i<steps.length;i++){LinearLayout col=new LinearLayout(this);col.setOrientation(1);col.setGravity(Gravity.CENTER_HORIZONTAL);TextView dot=tv(i<active?"✓":String.valueOf(i+1),13,i<=active?Color.WHITE:MUT,true);dot.setGravity(Gravity.CENTER);GradientDrawable gd=new GradientDrawable();gd.setShape(GradientDrawable.OVAL);if(i<=active){gd.setColors(new int[]{PINK,ACC});}else gd.setColor(0xFF2A2138);gd.setStroke(dp(1),0x66FFFFFF);dot.setBackground(gd);col.addView(dot,new LinearLayout.LayoutParams(dp(30),dp(30)));TextView lb=tv(steps[i],11,i==active?TXT:MUT,i==active);lb.setGravity(Gravity.CENTER);col.addView(lb);r.addView(col,new LinearLayout.LayoutParams(0,-2,1));if(i<steps.length-1){View line=new View(this);line.setBackgroundColor(i<active?TEAL:0xFF2A2138);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(2),1);lp.setMargins(0,dp(15),0,0);r.addView(line,lp);}}return r;}
  void home(){
   // Concept3 hero: line fox + kanji, ROOT STATUS, moon phase, torii, hairline settings list
-  LinearLayout heroRow=new LinearLayout(this);heroRow.setPadding(dp(20),dp(10),dp(20),0);heroRow.setGravity(Gravity.CENTER_VERTICAL);
-  heroRow.addView(new FoxView(this),new LinearLayout.LayoutParams(0,dp(190),1.6f));
-  LinearLayout kj=new LinearLayout(this);kj.setOrientation(1);kj.setGravity(Gravity.CENTER_HORIZONTAL);
-  TextView kanji=tv("狐",54,TXT,false);kanji.setGravity(Gravity.CENTER);kj.addView(kanji);
-  TextView kt=tv("K I T S U N E",10,MUT,false);kt.setGravity(Gravity.CENTER);kj.addView(kt);
-  View kl=new View(this);kl.setBackgroundColor(ACC);LinearLayout.LayoutParams kll=new LinearLayout.LayoutParams(dp(28),dp(2));kll.setMargins(0,dp(10),0,0);kl.setLayoutParams(kll);kj.addView(kl);
-  heroRow.addView(kj,new LinearLayout.LayoutParams(0,-2,1));content.addView(heroRow);
+  ImageView hero=assetImg("kitsune-hero.png");hero.setContentDescription("Kitsune line fox");LinearLayout.LayoutParams hl=new LinearLayout.LayoutParams(-1,dp(265));hl.setMargins(dp(8),dp(2),dp(8),0);hero.setLayoutParams(hl);content.addView(hero);
   LinearLayout stRow=new LinearLayout(this);stRow.setPadding(dp(20),dp(16),dp(20),0);stRow.setGravity(Gravity.CENTER_VERTICAL);
   LinearLayout stTx=new LinearLayout(this);stTx.setOrientation(1);
-  stTx.addView(tv("R O O T   S T A T U S",10,MUT,false));
+  stTx.addView(tv("ROOT STATUS",10,MUT,false));
   homeStatus=tv(Boolean.TRUE.equals(rootGranted)?"Root granted":Boolean.FALSE.equals(rootGranted)?"Root not granted":"Checking root…",27,TXT,false);stTx.addView(homeStatus);
-  stTx.addView(tv(Build.BRAND+" "+Build.MODEL+"  •  Android "+Build.VERSION.RELEASE,12,MUT,false));
+  homeInfo=tv("Magisk  •  "+Build.MODEL,12,MUT,false);stTx.addView(homeInfo);
   LinearLayout pillRow=new LinearLayout(this);pillRow.setPadding(0,dp(8),0,0);
   pillRow.addView(chip(Boolean.TRUE.equals(rootGranted)?"● Active":Boolean.FALSE.equals(rootGranted)?"✗ Inactive":"▲ Checking",Boolean.TRUE.equals(rootGranted)?ACC:DANGER));stTx.addView(pillRow);
   stRow.addView(stTx,new LinearLayout.LayoutParams(0,-2,1));
@@ -246,22 +241,14 @@ public class MainActivity extends Activity{
   content.addView(toriiDivider());
   LinearLayout setHead=new LinearLayout(this);setHead.setPadding(dp(20),dp(8),dp(20),dp(2));setHead.addView(tv("Settings",16,TXT,false),new LinearLayout.LayoutParams(0,-2,1));
   TextView all=tv("All",12,ACC,false);all.setClickable(true);all.setOnClickListener(v->show("Settings"));setHead.addView(all);content.addView(setHead);
-  content.addView(listRow("⛨","Root Access","Auto-request su on open",null,"auto_su",true));
+  content.addView(listRow("⛨","Root Access","Manage permissions",null,"auto_su",true));
   content.addView(listRow("▤","Modules","Install / enable / disable","Modules",null,true));
-  content.addView(listRow("◎","Superuser","Who has root","Superuser",null,true));
-  content.addView(listRow("◐","Foxfire Theme","Modern Minimal · Lavender","Settings",null,true));
-  content.addView(listRow("✓","Confirm actions","Before root actions",null,"confirm",true));
+  content.addView(listRow("◎","Superuser","Apps allowed","Superuser",null,true));
+  content.addView(listRow("◐","Foxfire Theme","Lavender · Auto","Settings",null,true));
+  content.addView(listRow("◉","Biometric Lock","Fingerprint · Face",null,"biometric_lock",false));
   content.addView(listRow("☁","Backup & Restore","Migration + settings","Misc",null,true));
   content.addView(listRow("ⓘ","About SleekGisk","v"+versionName()+" · Concept 03","Misc",null,true));
-  LinearLayout tl=card();tl.addView(tv("Recent changes",16,TXT,true));String hist=p.getString("timeline","");tl.addView(tv(hist.isEmpty()?"No changes yet — module toggles, installs and removals land here.":hist,13,MUT,false));content.addView(tl);
-  LinearLayout c=card();c.addView(tv("Magisk",20,TXT,true));TextView info=tv("Checking…",14,MUT,false);homeInfo=info;c.addView(info);
-  Button check=btn("Check root / Magisk",true);check.setOnClickListener(v->requestSu());c.addView(check);content.addView(c);
-  info.setText(p.getBoolean("auto_su",true)?"Requesting su… (auto on open — toggle in Settings)":"Tap Check root when ready.");
-  LinearLayout r=card();r.addView(tv("Reboot",18,TXT,true));String[][] opts={{"Reboot","reboot"},{"Recovery","reboot recovery"},{"Bootloader","reboot bootloader"},{"Safe mode note",""}};
-  LinearLayout grid=null;for(int i=0;i<opts.length;i++){String[] o=opts[i];if(i%2==0){grid=new LinearLayout(this);r.addView(grid);}Button b=btn(o[0],false);LinearLayout.LayoutParams bl=new LinearLayout.LayoutParams(0,-2,1);bl.setMargins(i%2==0?0:dp(4),dp(4),i%2==0?dp(4):0,dp(4));b.setLayoutParams(bl);if(!o[1].isEmpty())gate(b);b.setOnClickListener(v->{if(o[1].isEmpty())toast("Safe mode: use Magisk app / hardware keys. Not faked here.");else confirm(o[0]+" now?","Root command: "+o[1],()->run(o[1],x->toast(x)));});grid.addView(b);}r.addView(tv(Boolean.TRUE.equals(rootGranted)?"Root granted — reboot actions enabled.":"Greyed = needs root. Grant SleekGisk in Magisk, then Check root.",12,MUT,false));content.addView(r);
-  LinearLayout inf=card();inf.addView(tv("Install / patch",18,TXT,true));inf.addView(tv("Patching stays in official Magisk. Module ZIPs install from Modules.",14,MUT,false));content.addView(inf);
-  LinearLayout lg=card();lg.addView(tv("Logs",18,TXT,true));TextView lv=tv("Tap load",13,MUT,false);Button lb=gate(btn("Load Magisk log tail",false));lb.setOnClickListener(v->run("tail -n 60 /data/adb/magisk.log 2>/dev/null || tail -n 60 /cache/magisk.log 2>/dev/null || echo No readable log",o->lv.setText(o)));lg.addView(lb);lg.addView(lv);content.addView(lg);
-  LinearLayout a=card();a.addView(tv("About / credit",18,TXT,true));a.addView(tv("Inspired by Magisk (topjohnwu, GPL-3.0). Original code/art. Keep official Magisk for patching + policy.",14,MUT,false));content.addView(a);content.addView(migrationCard());}
+ }
  void modules(){LinearLayout top=card();top.addView(tv("Modules",20,TXT,true));top.addView(tv("/data/adb/modules — changes apply after reboot.",13,MUT,false));top.addView(stepper(new String[]{"Pick ZIP","Verify","Install","Reboot"},0));top.addView(tv("Risk meter: Low = plain module · Medium = action.sh or WebUI · High = both, or pending removal.",12,MUT,false));
   Button inst=gateP(btn("Install module ZIP",true));inst.setOnClickListener(v->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("*/*");i.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"application/zip","application/octet-stream"});i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,42);});top.addView(inst);
   Button ref=btn("Refresh",false);ref.setOnClickListener(v->show("Modules"));top.addView(ref);content.addView(top);

@@ -1,5 +1,17 @@
 # SleekGisk release notes
 
+## v0.5.9 — Concept 03 exact artwork (Dec 31, 2026)
+- Home now uses the exact Concept 03 Modern Minimal Kitsune artwork
+  (line fox + kanji + KITSUNE hero, fox logo) instead of hand-drawn
+  paths that read wrong. True-black AMOLED, lavender, hairlines.
+- Home stripped to the concept panel only: top bar, hero, ROOT STATUS /
+  Root granted + Active pill, moon phase, torii divider, Settings list
+  (Root Access toggle, Modules, Superuser, Foxfire Theme, Biometric
+  Lock toggle, Backup & Restore, About), flat 5-tab nav. Extra cards
+  removed from Home (features remain in their tabs).
+- Same package/signer, installs-over v0.5.8, settings kept, no INTERNET.
+  Nothing flashed; on-device verdict pending.
+
 ## v0.5.8 — Concept 03 Modern Minimal Kitsune rebuild (Dec 31, 2026)
 - Visibly different layout, not a recolor: flat true-black AMOLED, no hero
   banner, no floating glass dock, no gradient cards/buttons.
