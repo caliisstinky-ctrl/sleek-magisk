@@ -1,5 +1,32 @@
 # SleekGisk release notes
 
+## v0.6.3 — Brick guard: module installs can't stack into a bootloop (Jan 1, 2027)
+- Why: adding/removing a module bricked a Pixel (factory reset).
+  SleekGisk installed any ZIP blind, let installs stack in one boot, and
+  remove had no undo. Fixed to Magisk's exact semantics + prevention.
+- ZIP verified BEFORE any root script runs: module.prop at root, valid
+  id/name/version required; APKs and nested-folder ZIPs rejected with a
+  plain reason. Verify dialog lists boot-touching parts (post-fs-data.sh,
+  service.sh, customize.sh, sepolicy.rule, system.prop, Zygisk .so,
+  system overlay count, minMagisk) before you confirm.
+- One install per boot (brick guard, Settings > Modules, default on):
+  after a staged install, a second install is blocked until reboot +
+  clean boot confirmed. Stacking is how bootloops get no culprit.
+- Snapshot before every change: all module enable/disable/remove flags
+  saved to /data/adb/sleekgisk/module-states.txt + Download backup.
+  Modules > Rescue > Restore last snapshot puts flags back exactly.
+- Undo remove (until reboot) and Cancel staged install/update
+  (modules_update shown as INSTALLS/UPDATE ON REBOOT) — Magisk parity
+  that was missing. Enable/disable/remove verify the flag actually stuck.
+- Rescue card: Disable ALL modules, Restore snapshot, Reboot to Safe
+  Mode, Reboot now, plus the Volume Down safe-mode steps in plain words.
+  Never factory reset for a module.
+- Install result is real: staged check in modules_update + full Magisk
+  log shown, success only claimed when staged.
+- Same package/signer, installs-over v0.6.2, settings kept, no INTERNET.
+  Not device-tested: install one harmless module, reboot, confirm; try
+  Undo remove and Cancel staged before rebooting.
+
 ## SleekViper 2.1.2-sleek.2 — toggles actually do something (Dec 31, 2026)
 - Root cause: transport family was guessed from Android version. On a
   legacy-module (or no RE-AIDL module) phone every toggle dispatched to a

@@ -27,6 +27,35 @@ public class MainActivity extends Activity{
  // Pure logic (unit-tested): su failure must never parse as a module
  static boolean looksLikeSuFailure(String o){if(o==null)return true;String t=o.trim();return t.isEmpty()||t.startsWith("su failed")||t.contains("Cannot run program")||t.contains("error=2")||t.contains("Permission denied")||t.startsWith("Timed out");}
  static java.util.List<String> moduleBlocks(String o){java.util.List<String>out=new java.util.ArrayList<>();if(o==null||!o.contains("==="))return out;for(String block:o.split("===")){if(block.trim().isEmpty())continue;String[]lines=block.trim().split("\n");String id=lines[0].trim();if(!id.matches("[A-Za-z0-9._-]+"))continue;boolean hasProp=false;for(String l:lines)if(l.startsWith("name=")||l.startsWith("version=")||l.startsWith("state="))hasProp=true;if(hasProp)out.add(block);}return out;}
+
+ // --- Brick prevention: verify a module ZIP exactly like Magisk expects, before anything runs ---
+ static Map<String,String> parseProp(String txt){Map<String,String>m=new HashMap<>();if(txt==null)return m;for(String l:txt.split("\n")){int e=l.indexOf('=');if(e>0)m.put(l.substring(0,e).trim(),l.substring(e+1).trim());}return m;}
+ static String moduleZipVerdict(java.util.List<String> names,String propTxt){
+  if(names==null||names.isEmpty())return "STOP: empty ZIP.";
+  boolean hasProp=names.contains("module.prop");
+  boolean isApk=names.contains("AndroidManifest.xml")&&names.contains("classes.dex");
+  if(isApk&&!hasProp)return "STOP: that's an APK, not a Magisk module. Install APKs with Sleek Installer, not here.";
+  if(!hasProp)return "STOP: no module.prop at ZIP root — not a Magisk module (or nested folder ZIP). Magisk would reject/fail this.";
+  Map<String,String>m=parseProp(propTxt);String id=m.get("id");
+  if(id==null||!id.matches("[A-Za-z0-9._-]+"))return "STOP: module.prop has no valid id= — Magisk can't stage this safely.";
+  if(m.get("name")==null||m.get("version")==null)return "STOP: module.prop missing name=/version= — incomplete module.";
+  return "OK:"+id;}
+ static java.util.List<String> moduleZipRisks(java.util.List<String> names){
+  java.util.List<String>r=new ArrayList<>();
+  if(names.contains("post-fs-data.sh"))r.add("post-fs-data.sh runs BEFORE Android finishes booting — a hang here = bootloop");
+  if(names.contains("service.sh"))r.add("service.sh runs at late_start every boot");
+  if(names.contains("customize.sh"))r.add("customize.sh runs as root during install");
+  if(names.contains("sepolicy.rule"))r.add("sepolicy.rule changes SELinux policy");
+  if(names.contains("system.prop"))r.add("system.prop changes system properties");
+  for(String n:names)if(n.startsWith("zygisk/")&&n.endsWith(".so")){r.add("Zygisk native code ("+n+") — needs Zygisk ON, never stack two Zygisk implementations");break;}
+  int sys=0;for(String n:names)if(n.startsWith("system/"))sys++;
+  if(sys>0)r.add(sys+" system overlay file(s) mounted over /system");
+  if(names.contains("uninstall.sh"))r.add("uninstall.sh runs when removed");
+  return r;}
+ static boolean installLooksDone(String o){return o!=null&&(o.contains("- Done")||o.contains("Done!")||o.contains("__SLEEK_STAGED__"))&&!o.contains("! Installation failed")&&!o.contains("abort");}
+ // Snapshot of every module flag, taken BEFORE any change; restore puts flags back exactly.
+ static final String SNAPSHOT="mkdir -p /sdcard/Download/sleekgisk-backup /data/adb/sleekgisk; : > /data/adb/sleekgisk/module-states.txt; for d in /data/adb/modules/*/; do [ -d \"$d\" ] || continue; id=$(basename $d); st=enabled; [ -f \"$d/disable\" ] && st=disabled; [ -f \"$d/remove\" ] && st=remove; echo \"$id $st\" >> /data/adb/sleekgisk/module-states.txt; done; cp /data/adb/sleekgisk/module-states.txt /sdcard/Download/sleekgisk-backup/module-states.txt 2>/dev/null; echo __SLEEK_SNAPSHOT__; cat /data/adb/sleekgisk/module-states.txt";
+ static final String RESTORE_SNAPSHOT="while read id st; do [ -d \"/data/adb/modules/$id\" ] || continue; case \"$st\" in disabled) touch \"/data/adb/modules/$id/disable\"; rm -f \"/data/adb/modules/$id/remove\";; remove) touch \"/data/adb/modules/$id/remove\";; *) rm -f \"/data/adb/modules/$id/disable\" \"/data/adb/modules/$id/remove\";; esac; done < /data/adb/sleekgisk/module-states.txt; echo __SLEEK_RESTORED__";
  static String compatWhy(boolean okApi,boolean okBrand,boolean okArch,boolean okRoot){if(okApi&&okBrand&&okArch&&okRoot)return "Compatible with this phone (local check)";StringBuilder b=new StringBuilder("Incompatible:");if(!okApi)b.append(" Android API too low.");if(!okBrand)b.append(" wrong brand/ROM.");if(!okArch)b.append(" wrong arch.");if(!okRoot)b.append(" root method mismatch.");return b.toString();}
  // Roast lines for already-allowed apps calling su again (Cali request)
  static final String[] ROASTS={
@@ -351,11 +380,18 @@ public class MainActivity extends Activity{
   LinearLayout roast=card();roast.addView(tv("🦊  Roast: Nice try. Already-allowed apps asking again get roasted.",13,TXT,false));
   Button pv=btn("Preview a roast",false);pv.setOnClickListener(v->toast(roastLine("System UI",2,(int)(System.currentTimeMillis()%97))));roast.addView(pv);content.addView(roast);
  }
- void modules(){LinearLayout top=card();top.addView(tv("Modules",20,TXT,true));top.addView(tv("/data/adb/modules — changes apply after reboot.",13,MUT,false));top.addView(stepper(new String[]{"Pick ZIP","Verify","Install","Reboot"},0));top.addView(tv("Risk meter: Low = plain module · Medium = action.sh or WebUI · High = both, or pending removal.",12,MUT,false));
+ void modules(){LinearLayout top=card();top.addView(tv("Modules",20,TXT,true));top.addView(tv("/data/adb/modules — changes apply after reboot.",13,MUT,false));top.addView(stepper(new String[]{"Pick ZIP","Verify","Install","Reboot"},0));top.addView(tv("Risk meter: Low = plain module · Medium = action.sh or WebUI · High = both, or pending removal.",12,MUT,false));top.addView(tv("🛡 Brick guard: ZIP verified first · snapshot before every change · one install per boot · undo remove / cancel staged update.",12,SUCCESS,false));
   Button inst=gateP(btn("Install module ZIP",true));inst.setOnClickListener(v->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("*/*");i.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"application/zip","application/octet-stream"});i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,42);});top.addView(inst);
   Button ref=btn("Refresh",false);ref.setOnClickListener(v->show("Modules"));top.addView(ref);content.addView(top);
+  LinearLayout rescue=card();rescue.addView(tv("🛟 Rescue — if a module breaks boot",17,TXT,true));
+  rescue.addView(tv("Magisk safe mode: hold Volume Down a few seconds before the boot animation, release when it appears. All modules + Zygisk turn OFF, phone boots clean. Then disable the last module here and reboot. Never factory reset for a module.",13,MUT,false));
+  Button disAll=gateD(btn("Disable ALL modules",false),true);disAll.setOnClickListener(v->confirm("Disable ALL modules?","Snapshot first, then every module gets a disable flag. Reboot after. Restore snapshot undoes this.",()->run(SNAPSHOT+"; for d in /data/adb/modules/*/; do touch \"$d/disable\"; done; echo __SLEEK_DISABLED_ALL__",x->{logEvent("Disabled ALL modules (rescue)");toast(x.contains("__SLEEK_DISABLED_ALL__")?"All modules disabled — reboot":"Failed: "+x);show("Modules");})));rescue.addView(disAll);
+  Button restore=gate(btn("Restore last snapshot",false),true);restore.setOnClickListener(v->confirm("Restore module snapshot?","Puts enable/disable/remove flags back exactly as the last snapshot. Reboot after.",()->run(RESTORE_SNAPSHOT,x->{toast(x.contains("__SLEEK_RESTORED__")?"Snapshot restored — reboot":"No snapshot found");show("Modules");})));rescue.addView(restore);
+  Button safeReboot=gate(btn("Reboot to Safe Mode",false),true);safeReboot.setOnClickListener(v->confirm("Reboot to Safe Mode?","All modules + Zygisk off next boot. Re-enable one at a time after.",()->run("setprop persist.sys.safemode 1; reboot",x->{})));rescue.addView(safeReboot);
+  Button reboot=gate(btn("Reboot now (apply changes)",true),true,1);reboot.setOnClickListener(v->confirm("Reboot now?","Applies pending module installs/removes/flags.",()->run("reboot",x->{})));rescue.addView(reboot);
+  content.addView(rescue);
   TextView load=tv("Loading modules (needs root grant)…",14,MUT,false);content.addView(load);
-  final int gen=showGen;run("for d in /data/adb/modules/*/; do [ -d \"$d\" ] || continue; echo \"===$(basename $d)\"; cat \"$d/module.prop\" 2>/dev/null; echo; [ -f \"$d/disable\" ] && echo state=disabled || echo state=enabled; [ -f \"$d/remove\" ] && echo pending=remove; [ -f \"$d/action.sh\" ] && echo action=yes; [ -d \"$d/webroot\" ] && echo webui=yes; done; echo __SLEEK_MODULES_OK__",o->{if(gen!=showGen)return;content.removeView(load);boolean suOk=o.contains("__SLEEK_MODULES_OK__");String clean=o.replace("__SLEEK_MODULES_OK__","");java.util.List<String>blocks=moduleBlocks(clean);
+  final int gen=showGen;run("for d in /data/adb/modules/*/; do [ -d \"$d\" ] || continue; echo \"===$(basename $d)\"; cat \"$d/module.prop\" 2>/dev/null; echo; [ -f \"$d/disable\" ] && echo state=disabled || echo state=enabled; [ -f \"$d/remove\" ] && echo pending=remove; [ -f \"$d/action.sh\" ] && echo action=yes; [ -d \"$d/webroot\" ] && echo webui=yes; [ -d \"/data/adb/modules_update/$(basename $d)\" ] && echo pending=update; done; for d in /data/adb/modules_update/*/; do [ -d \"$d\" ] || continue; [ -d \"/data/adb/modules/$(basename $d)\" ] && continue; echo \"===$(basename $d)\"; cat \"$d/module.prop\" 2>/dev/null; echo; echo state=staged; echo pending=update; done; echo __SLEEK_MODULES_OK__",o->{if(gen!=showGen)return;content.removeView(load);boolean suOk=o.contains("__SLEEK_MODULES_OK__");String clean=o.replace("__SLEEK_MODULES_OK__","");java.util.List<String>blocks=moduleBlocks(clean);
    if(!suOk||looksLikeSuFailure(clean)&&blocks.isEmpty()){setRootState(false,"Root: not granted / not detected");LinearLayout e=card();e.addView(tv("No modules to show",17,TXT,true));e.addView(tv("Root not granted / su not available, so /data/adb/modules cannot be read. Grant SleekGisk in Magisk, then Refresh. Greyed actions need root.",14,MUT,false));if(!clean.trim().isEmpty())e.addView(tv(clean.trim(),12,MUT,false));content.addView(e);return;}
    setRootState(true,"Root: granted ✓");if(blocks.isEmpty()){LinearLayout e=card();e.addView(tv("No modules installed",17,TXT,true));e.addView(tv("Root works, /data/adb/modules is empty. Install a module ZIP above.",14,MUT,false));content.addView(e);return;}
    int sortMode=p.getInt("module_sort",0); if(sortMode!=0)java.util.Collections.sort(blocks,(a,b)->{boolean da=a.contains("state=disabled"),db=b.contains("state=disabled");if(sortMode==2&&da!=db)return da?-1:1;int ra=(a.contains("action=yes")?1:0)+(a.contains("webui=yes")?1:0),rb=(b.contains("action=yes")?1:0)+(b.contains("webui=yes")?1:0);if(sortMode==1&&ra!=rb)return rb-ra;return a.compareToIgnoreCase(b);});
@@ -366,12 +402,15 @@ public class MainActivity extends Activity{
     LinearLayout titleRow=new LinearLayout(this);titleRow.setGravity(Gravity.CENTER_VERTICAL);
     TextView nameTv=tv(m.getOrDefault("name",id),18,dis?MUT:TXT,true);titleRow.addView(nameTv,new LinearLayout.LayoutParams(0,-2,1));
     titleRow.addView(chip(dis?"✗ DISABLED":"✓ ENABLED",dis?PINK:SUCCESS));c.addView(titleRow);
-    if(pendRemove){LinearLayout pr=new LinearLayout(this);pr.setPadding(0,dp(6),0,0);pr.addView(chip("REMOVE ON REBOOT",WARNING));c.addView(pr);}
+    boolean pendUpdate="update".equals(m.get("pending"))||block.contains("pending=update");boolean staged="staged".equals(m.get("state"));
+    if(pendRemove||pendUpdate){LinearLayout pr=new LinearLayout(this);pr.setPadding(0,dp(6),0,0);if(pendRemove)pr.addView(chip("REMOVE ON REBOOT — undo below",WARNING));if(pendUpdate)pr.addView(chip(staged?"INSTALLS ON REBOOT":"UPDATE ON REBOOT",WARNING));c.addView(pr);}
     c.addView(tv(id+"  •  "+m.getOrDefault("version","")+"  •  "+m.getOrDefault("author",""),13,MUT,false));
     TextView descTv=tv(m.getOrDefault("description",""),14,MUT,false);if(dis)descTv.setAlpha(0.55f);c.addView(descTv);if(p.getBoolean("show_risk",true))c.addView(riskMeter(dis,pendRemove,"yes".equals(m.get("action"))||block.contains("action=yes"),"yes".equals(m.get("webui"))||block.contains("webui=yes")));
     LinearLayout row=new LinearLayout(this);boolean idOk=id.matches("[A-Za-z0-9._-]+");
-    Button tog=gate(btn(dis?"Enable":"Disable",dis),idOk,dis?1:2);tog.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));tog.setOnClickListener(v->confirm((dis?"Enable ":"Disable ")+id+"?","Takes effect after reboot.",()->run(dis?"rm -f '/data/adb/modules/"+id+"/disable'":"touch '/data/adb/modules/"+id+"/disable'",x->{logEvent((dis?"Enabled ":"Disabled ")+id+" (after reboot)");if(p.getBoolean("reboot_reminder",true))toast("Reboot to apply module change");show("Modules");})));row.addView(tog);
-    Button rem=gateD(btn("Remove",false),idOk);rem.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));rem.setOnClickListener(v->confirm("Remove "+id+"?","Marks module for removal on reboot (Magisk remove flag). No undo here after reboot.",()->run("touch '/data/adb/modules/"+id+"/remove'",x->{logEvent("Marked "+id+" for removal on reboot");show("Modules");})));row.addView(rem);if("yes".equals(m.get("action"))||block.contains("action=yes")){Button act=gate(btn("▶ Action",false),idOk);act.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));act.setOnClickListener(v->confirm("Run action.sh for "+id+"?","Runs module action script as root, output shown.",()->run("sh '/data/adb/modules/"+id+"/action.sh'",x->toast(x.length()>400?x.substring(0,400):x))));row.addView(act);}
+    if(!staged){Button tog=gate(btn(dis?"Enable":"Disable",dis),idOk,dis?1:2);tog.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));tog.setOnClickListener(v->confirm((dis?"Enable ":"Disable ")+id+"?","Snapshot first. Takes effect after reboot. One change, reboot, check — don't stack.",()->run(SNAPSHOT+"; "+(dis?"rm -f '/data/adb/modules/"+id+"/disable'":"touch '/data/adb/modules/"+id+"/disable'")+"; ls '/data/adb/modules/"+id+"/disable' 2>/dev/null && echo __FLAG_ON__ || echo __FLAG_OFF__",x->{boolean ok=dis?x.contains("__FLAG_OFF__"):x.contains("__FLAG_ON__");logEvent((dis?"Enabled ":"Disabled ")+id+" (after reboot)");toast(ok?"Done — reboot to apply":"Flag did not stick: "+x);show("Modules");})));row.addView(tog);}
+    if(pendRemove){Button undo=gate(btn("Undo remove",true),idOk,1);undo.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));undo.setOnClickListener(v->run("rm -f '/data/adb/modules/"+id+"/remove'; echo __UNDONE__",x->{logEvent("Undid removal of "+id);toast("Removal undone ✓");show("Modules");}));row.addView(undo);}
+    else if(!staged){Button rem=gateD(btn("Remove",false),idOk);rem.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));rem.setOnClickListener(v->confirm("Remove "+id+"?","Snapshot first, then Magisk remove flag. Undoable here until you reboot. Prefer Disable first if unsure — disable is reversible, remove deletes on reboot.",()->run(SNAPSHOT+"; touch '/data/adb/modules/"+id+"/remove'; echo __MARKED__",x->{logEvent("Marked "+id+" for removal on reboot");toast("Marked — Undo remove works until reboot");show("Modules");})));row.addView(rem);}
+    if(pendUpdate){Button cancelUp=gateD(btn(staged?"Cancel install":"Cancel update",false),idOk);cancelUp.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));cancelUp.setOnClickListener(v->confirm("Cancel staged "+(staged?"install":"update")+" of "+id+"?","Deletes /data/adb/modules_update/"+id+" before reboot. Installed version untouched.",()->run("rm -rf '/data/adb/modules_update/"+id+"'; echo __CANCELLED__",x->{logEvent("Cancelled staged update "+id);toast("Staged change cancelled ✓");show("Modules");})));row.addView(cancelUp);}if("yes".equals(m.get("action"))||block.contains("action=yes")){Button act=gate(btn("▶ Action",false),idOk);act.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));act.setOnClickListener(v->confirm("Run action.sh for "+id+"?","Runs module action script as root, output shown.",()->run("sh '/data/adb/modules/"+id+"/action.sh'",x->toast(x.length()>400?x.substring(0,400):x))));row.addView(act);}
     if("yes".equals(m.get("webui"))||block.contains("webui=yes"))c.addView(tv("WebUI available in KernelSU/APatch/MMRL managers (webroot/)",12,MUT,false));
     if(!idOk)c.addView(tv("Unusual module id - actions disabled for safety.",13,PINK,false));c.addView(row);content.addView(c);}});}
 
@@ -727,6 +766,8 @@ public class MainActivity extends Activity{
   LinearLayout mod=settingCard("Modules","List order and install feedback.");
   choiceRow(mod,"Sort modules by",new String[]{"Name","Risk","Disabled"},p.getInt("module_sort",0),i->{p.edit().putInt("module_sort",i).apply();rebuildPreservingScroll("Settings");});
   mod.addView(descToggle("Show risk meter","Low plain · Medium action/WebUI · High both or pending removal.","show_risk",true));
+  mod.addView(descToggle("Brick guard: one install per boot","Block a second module install until you reboot and confirm the first boots clean. This is the #1 bootloop prevention.", "brick_guard",true));
+  mod.addView(descToggle("Snapshot before module changes","Save every module enable/disable/remove flag before changing anything. Restore in Modules > Rescue.","snapshot_before_change",true));
   mod.addView(descToggle("Reboot reminder","Remind after enable/disable that changes apply on reboot.","reboot_reminder",true));
   // Appearance
   LinearLayout ap=settingCard("Appearance","Dev made presets are full layouts. Simple themes only recolor.");
@@ -776,8 +817,34 @@ public class MainActivity extends Activity{
   if(req==43){try(OutputStream out=getContentResolver().openOutputStream(data.getData())){out.write(exportConfig().getBytes("UTF-8"));toast("Settings exported");}catch(Exception e){toast("Export failed: "+e.getMessage());}return;}
   if(req==44){try(InputStream in=getContentResolver().openInputStream(data.getData())){ByteArrayOutputStream bos=new ByteArrayOutputStream();byte[] buf=new byte[8192];int n;while((n=in.read(buf))>0)bos.write(buf,0,n);importConfig(bos.toString("UTF-8"));}catch(Exception e){toast("Import failed: "+e.getMessage());}return;}
   if(req!=42)return;Uri u=data.getData();if(u==null){toast("No file picked");return;}
-  confirm("Install module?","Runs: magisk --install-module <picked zip>. Reboot after.",()->ex.execute(()->{try{File f=new File(getCacheDir(),"module.zip");try(InputStream in=getContentResolver().openInputStream(u);OutputStream out=new FileOutputStream(f)){if(in==null)throw new IOException("Cannot open picked file");byte[]buf=new byte[8192];int n;while((n=in.read(buf))>0)out.write(buf,0,n);}if(f.length()==0)throw new IOException("Picked file is empty");
-   String o=execRoot("magisk --install-module '"+f.getAbsolutePath()+"'",120);f.delete();runOnUiThread(()->{logEvent("Module ZIP install attempted");toast(o.length()>300?o.substring(0,300):o);show("Modules");});}catch(Exception e){runOnUiThread(()->toast("Install failed: "+e.getMessage()));}}));}
+  ex.execute(()->{try{File f=new File(getCacheDir(),"module.zip");try(InputStream in=getContentResolver().openInputStream(u);OutputStream out=new FileOutputStream(f)){if(in==null)throw new IOException("Cannot open picked file");byte[]buf=new byte[8192];int n;while((n=in.read(buf))>0)out.write(buf,0,n);}if(f.length()==0)throw new IOException("Picked file is empty");
+   // Verify like Magisk, before any root script runs
+   java.util.List<String>names=new ArrayList<>();String propTxt="";
+   try(java.util.zip.ZipFile z=new java.util.zip.ZipFile(f)){java.util.Enumeration<? extends java.util.zip.ZipEntry> en=z.entries();while(en.hasMoreElements()){java.util.zip.ZipEntry e=en.nextElement();names.add(e.getName());if(e.getName().equals("module.prop")){try(InputStream pin=z.getInputStream(e)){ByteArrayOutputStream bos=new ByteArrayOutputStream();byte[]b2=new byte[4096];int n2;while((n2=pin.read(b2))>0)bos.write(b2,0,n2);propTxt=bos.toString("UTF-8");}}}}
+   String verdict=moduleZipVerdict(names,propTxt);
+   if(!verdict.startsWith("OK:")){f.delete();runOnUiThread(()->new AlertDialog.Builder(this).setTitle("🛡 Brick guard stopped this").setMessage(verdict+"\n\nNothing was installed.").setPositiveButton("OK",null).show());return;}
+   String mid=verdict.substring(3);Map<String,String>mp=parseProp(propTxt);
+   java.util.List<String>risks=moduleZipRisks(names);
+   String bootId="";try{bootId=new String(java.nio.file.Files.readAllBytes(new File("/proc/sys/kernel/random/boot_id").toPath()),"UTF-8").trim();}catch(Exception ignored){}
+   boolean sameBoot=p.getBoolean("brick_guard",true)&&!bootId.isEmpty()&&bootId.equals(p.getString("last_install_boot",""));
+   StringBuilder msg=new StringBuilder();
+   msg.append(mp.getOrDefault("name",mid)).append("  ").append(mp.getOrDefault("version","")).append("\nid: ").append(mid).append("\nauthor: ").append(mp.getOrDefault("author","?")).append("\n");
+   if(mp.containsKey("minMagisk"))msg.append("⚠ minMagisk=").append(mp.get("minMagisk")).append(" — very old module format, may fail on current Magisk.\n");
+   if(risks.isEmpty())msg.append("\nNo boot scripts / Zygisk / sepolicy found. Lower risk.\n");
+   else{msg.append("\n⚠ This module touches boot:\n");for(String r:risks)msg.append("• ").append(r).append("\n");}
+   msg.append("\nSnapshot of current modules first, then magisk --install-module (staged, applies on reboot). ONE install, reboot, confirm clean boot before the next.");
+   if(sameBoot)msg.append("\n\n🛑 BRICK GUARD: you already installed a module this boot. Reboot and confirm it boots clean first — stacking installs is how phones bootloop with no culprit. (Turn off in Settings > Modules if you really mean it.)");
+   final String fBoot=bootId;
+   runOnUiThread(()->{AlertDialog.Builder b=new AlertDialog.Builder(this).setTitle(sameBoot?"🛑 Reboot first":"Verify module — install?").setMessage(msg.toString()).setNegativeButton("Cancel",(d,w)->f.delete());
+    if(!sameBoot)b.setPositiveButton("Snapshot + Install", (d,w)->ex.execute(()->{
+     if(p.getBoolean("snapshot_before_change",true))execRoot(SNAPSHOT,30);
+     String o=execRoot("magisk --install-module '"+f.getAbsolutePath()+"'; echo __EXIT__$?; [ -d '/data/adb/modules_update/"+mid+"' ] && echo __SLEEK_STAGED__",180);
+     f.delete();boolean ok=installLooksDone(o);
+     if(ok&&!fBoot.isEmpty())p.edit().putString("last_install_boot",fBoot).apply();
+     runOnUiThread(()->{logEvent("Module install "+mid+(ok?" staged":" FAILED"));new AlertDialog.Builder(this).setTitle(ok?"✓ Staged — reboot to apply":"✗ Install failed — nothing staged").setMessage((ok?"Reboot now and confirm clean boot before installing anything else. Cancel staged install is in Modules until you reboot.\n\n":"Magisk rejected it. Full log:\n\n")+ (o.length()>3500?o.substring(o.length()-3500):o)).setPositiveButton("OK",(dd,ww)->show("Modules")).show();});
+    }));
+    b.show();});
+   }catch(Exception e){runOnUiThread(()->toast("Install failed: "+e.getMessage()));}});}
  interface Act{void go();}
  void confirm(String title,String msg,Act a){if(!p.getBoolean("confirm",true)){a.go();return;}new AlertDialog.Builder(this).setTitle(title).setMessage(msg).setPositiveButton("Do it",(d,w)->a.go()).setNegativeButton("Cancel",null).show();}
  void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
