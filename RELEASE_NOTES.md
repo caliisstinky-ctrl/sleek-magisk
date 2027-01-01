@@ -1,5 +1,22 @@
 # SleekGisk release notes
 
+## SleekViper 2.1.2-sleek.2 — toggles actually do something (Dec 31, 2026)
+- Root cause: transport family was guessed from Android version. On a
+  legacy-module (or no RE-AIDL module) phone every toggle dispatched to a
+  nonexistent AIDL control service and silently did nothing.
+- DriverProbe: detect the installed driver for real — `viper.control`
+  binder (RE-AIDL) first, then advertised effect UUIDs (legacy vs AIDL);
+  HAL heuristic only when no driver is present.
+- Global mode on by default (per-app sessions need root dumpsys + app
+  cooperation; global is where toggles audibly work).
+- Visible Master switch at top of the list: off plainly says toggles do
+  nothing until it's on (master was hidden in the FAB menu).
+- Driver-not-detected banner with module-matching steps instead of
+  silent no-op toggles.
+- Transport initialized in Service.onCreate; early toggles no longer hit
+  an uninitialized transport.
+- Same package/signer, installs-over 2.1.2-sleek.1, settings kept.
+  Changed fork sources in `sleek-viper-fork/`.
 ## v0.6.2 — Superuser add/edit + settings match the app (Dec 31, 2026)
 - Superuser finally has an add option: "+ Add app to Superuser" opens a
   searchable installed-app picker (user apps first, current policy shown).
