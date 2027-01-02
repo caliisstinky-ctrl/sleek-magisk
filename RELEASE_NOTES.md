@@ -1,5 +1,126 @@
 # SleekGisk release notes
 
+## v0.11.0 — No-brick hardening + home conflicts window + one-click Magisk migration wizard (Jan 2, 2027)
+Includes the v0.10.0 conflicts/no-brick work; shipped as one build.
+- NO-BRICK MODULES, gaps closed: safe-direction changes (disable / cancel
+  staged / undo remove / disable-all) still always work, but now count as
+  the boot's one change — disable-then-enable stacking is locked. Enable,
+  remove, install and Zygisk changes first probe for changes staged by
+  another manager (staged installs + remove flags) and fail closed if the
+  probe cannot verify. Zygisk toggle is now a guarded one-per-boot mutation
+  (snapshot, write, verify, confirm-boot). Confirm clean boot only clears
+  the lock when its snapshot verifies. Install refuses to proceed if the
+  pre-install snapshot fails, and re-checks the lock in the install thread.
+  Cancel/undo only clear the lock when they undo that exact change.
+  Restore preserves pre-restore flags + a trusted copy before restoring.
+  Script scan now covers every .sh in the ZIP plus sepolicy.rule
+  (permissive / allow-all blocked), Magisk-DB/DenyList rewrites, walk-out
+  recursive deletes; risks add system-binary and vendor overlays.
+  Boot-id fallback keeps the lock working if boot_id is unreadable;
+  unknown boot with a recorded change fails closed.
+  Honest wording everywhere: no manager can make arbitrary root code safe —
+  isolation + recovery, never a guarantee. Bootloop path documented in-app:
+  Magisk safe mode (Volume Down; auto after 2 failed boots) disables all
+  modules + Zygisk, then disable the named suspect in SleekGisk.
+- HOME CONFLICTS & SUGGESTIONS (all 6 presets + simple themes, same data
+  and actions, each preset's exact style): badge/count card on home, tap
+  for the window. Detected from real data only — confirm-boot pending
+  (+ disable-the-suspect), staged/stacked changes, staged-by-other-manager,
+  pending removes, duplicate module ids, id/folder mismatches, Zygisk off
+  while enabled modules need it, DenyList listed-but-not-enforced, SELinux
+  permissive, storage low, root denied, Magisk unreadable, disabled/
+  quarantined count, recorded crash, boot watchdog. Each row: plain reason
+  + one-tap real action (confirm boot, disable suspect, turn Zygisk on via
+  the guarded flow, open Modules/Logs/Superuser/Device, re-check root) or
+  Dismiss (returns if the state changes; locks unaffected). Unknown state
+  is never shown as all-clear; calm "✓ All clear" only when root-checked
+  state really has no conflicts.
+- ONE-CLICK MAGISK MIGRATION WIZARD (Backup screen; Search/Settings reach
+  it on every preset): ▶ checks → full backup → move → test in one tap,
+  stopping dead at any ✗, or step by step with a stepper. Checks: root,
+  Magisk version/daemon, SleekGisk already allowed forever (su prompts
+  survive app removal), modules readable, no pending/staged change,
+  Zygisk, storage, rollback boot image in Download, battery, Magisk app
+  present. Full backup first: timestamped Download/sleekgisk-backup/
+  migration-<ts>/ with modules list+flags, module.prop + configs, Magisk
+  settings, superuser grants, DenyList, magisk.db, boot info (slot,
+  fingerprint, kernel, image names/sizes/hashes) — verified by file count.
+  Move = management handoff (snapshot, managed-by marker); module files
+  stay in /data/adb/modules where the daemon reads them, daemon/boot patch
+  untouched — said plainly in the UI. Test: root, daemon version, every
+  baseline module present, enabled/disabled/grants/DenyList/settings counts
+  not dropped, Zygisk unchanged — per-item ✓/✗ in plain words. Uninstall
+  old Magisk app ONLY after test passes, via Android's app-only uninstall
+  screen (never root/images/Restore Images), verified gone after; absent/
+  hidden app = skip, nothing blind removed. Countdown reboot: user-started
+  visible 10s countdown, Cancel button, navigating away or backgrounding
+  cancels, skip-reboot finish available. Abort + Rollback (restore
+  snapshot) at any step; any failed check/test aborts with the backup
+  restore path in plain words.
+- QA HELL (see QA_MATRIX.md): clean build, 66/66 pure-logic tests
+  (conflicts matrix, mutation states, staged probe, script/sepolicy scans,
+  migration checks/test, countdown, preset migration, summary parser,
+  brick-guard regressions), snapshot/restore/quarantine/cancel + migration
+  backup/move shell-proven on a fake module tree, dropdown/choice/toggle
+  audit (all wired), conflicts card verified inserted in all 6 preset
+  homes, dex-string sanity, same package/signer as v0.9.0 (cert
+  86b92e10…ecca6, installs-over, settings kept), versionCode 1100, only
+  QUERY_ALL_PACKAGES, no INTERNET.
+- NOT device/emulator-tested this build (no /dev/kvm in this cell):
+  parent to push GitHub + Sleek Hub, then on-device check conflicts window
+  on each preset, migration wizard end-to-end (ideally with the Magisk app
+  still installed), countdown cancel, and one quarantine install cycle.
+- By Cali.
+
+## v0.9.0 — Ops Timeline default + Reactor / Bento Vault presets (Jan 2, 2027)
+- Cali's pick implemented exactly as the concept board (layout, colors,
+  shapes, navigation, animation); only the text was adapted to real
+  Magisk jobs. No redesign, no recolor-only presets.
+- OPS TIMELINE is the fresh-install default: black + lime mono, left icon
+  rail (Overview / Modules / Superuser / Terminal / Settings, Customize +
+  About at the bottom), SLEEKGISK / OVERVIEW, System Ops, ALL CLEAR /
+  ACTION NEEDED / ROOT NOT GRANTED pill with real uptime, boot-event
+  timeline (boot clean or staged/confirm-boot state, modules loaded,
+  crashes recorded — all real, no invented errors), DETAILS label/value
+  card (Magisk version, Zygisk, kernel, SELinux, modules active), lime
+  Flash ZIP CTA into the existing brick-guarded install flow, animated
+  scanline background.
+- REACTOR preset: pink-violet wireframe reactor ring (animated orbit
+  chips: Zygisk On/Off, module count), ROOT OK/OFF center, greeting +
+  "Root is ready.", bottom-sheet rows (Modules / Superuser / Logs with
+  real counts), gradient Install Module CTA, gradient dock.
+- BENTO VAULT preset: asymmetric glowing tiles (Modules, Superuser with
+  real granted-app icons, Logs lines today, Install, Boot OK/Confirm
+  boot, Zygisk, Storage aurora tile with real modules size + /data %),
+  top Home|Modules|Settings segmented, no dock. The Zygisk switch is
+  real: writes Magisk's zygisk setting, verifies by re-read, applies
+  after reboot; disabled when root/state is unknown.
+- Every number is real: one root summary query (Magisk/Zygisk/modules
+  enabled+disabled+staged/superuser grants/DenyList/SELinux/kernel/
+  storage) or local prefs/log/uptime. Unknown = "—", never a fake count.
+  DenyList status/count also shown read-only in Superuser (configuring
+  it stays out by design).
+- Animated background presets (scanline / reactor ring / aurora / grid /
+  off) in Customize + Settings > Appearance: style, speed slider,
+  intensity slider and off switch, all applying live behind the screen.
+  Reduce motion / system animator-scale=0 still stop everything.
+- Legacy presets (Modern Minimal, Kyubi Shrine, Mischief Fox) and simple
+  themes are kept. One-time migration: an explicitly chosen old preset
+  keeps its layout (0/1/2 -> 3/4/5); no explicit pick = Ops Timeline.
+  No other setting is reset. Theme 0 is now "Concept colors (preset
+  default)"; simple themes recolor over the preset layout.
+- Settings gains an All screens index so nothing is orphaned on any
+  preset. Poppins throughout (mono only where the concept is mono).
+- Tested: builds clean via build.sh, APK signature v2/v3 verified,
+  versionCode 900, same package/signer as v0.8.0 (installs-over,
+  settings kept), no INTERNET, 27/27 pure-logic tests
+  (tests/LogicTest.java: preset migration, bg-style defaults, summary
+  parser, uptime/size, brick-guard regressions), dex-string sanity for
+  all three presets. NOT device/emulator-tested this build (no
+  emulator/KVM in this cell): parent to push GitHub + Sleek Hub, then
+  on-device check all three presets, animation sliders, Zygisk toggle.
+- By Cali.
+
 ## v0.8.0 — Automatic crash/error/brick logging + animated banner actually renders (Jan 1, 2027)
 - AUTOMATIC LOGGING (local only, no INTERNET): uncaught-crash handler writes
   full stack trace; every launch, module event, pending-change staging and

@@ -1,8 +1,22 @@
-# SleekGisk v0.5.6 (formerly Sleek Magisk; package com.sleekmagisk.app unchanged, installs-over)
+# SleekGisk v0.11.0 (formerly Sleek Magisk; package com.sleekmagisk.app unchanged, installs-over)
+
+## v0.9.0 concept presets (Jan 2, 2027)
+Cali's pick, exact concept layout/colors/navigation/animation, text adapted
+to real Magisk jobs: **Ops Timeline** is the default (lime mono, left icon
+rail, boot timeline, DETAILS label/value, Flash ZIP, scanline background).
+**Reactor** (wireframe ring, orbit chips, bottom-sheet rows, gradient dock)
+and **Bento Vault** (glowing bento tiles, top segmented, no dock, real
+Zygisk toggle) are full dev-made presets in Customize, applying live.
+Legacy Modern Minimal / Kyubi Shrine / Mischief Fox and simple themes stay;
+explicit old preset picks are preserved by a one-time migration. Animated
+background style/speed/intensity/off in Customize + Settings, live. All
+counts are real (one root summary query) or shown as "—". Build:
+./build.sh -> dist/sleekgisk-v0.11.0.apk. Logic tests:
+tests/LogicTest.java (27/27). Not device-tested yet.
 Original companion redesign inspired by Magisk (topjohnwu, GPL-3.0, github.com/topjohnwu/Magisk). No Magisk code/assets copied; not a replacement for official Magisk (patching/policy/core settings stay there).
 Phantom Violet AMOLED. Home root/Magisk detect, reboot options; Modules list/enable/disable/remove-flag/install ZIP via `magisk --install-module`; Superuser log view + honest policy note; Settings themes + confirm toggle.
 No hide-root/DenyList/integrity/HMA/keybox bypass.
-Build: ./build.sh -> ~/workspace/your_files/sleek-magisk-v0.3.3.apk (com.sleekmagisk.app, same key kept in project for installs-over).
+Build: ./build.sh -> dist/sleek-magisk-v0.3.3.apk (com.sleekmagisk.app, same key kept in project for installs-over).
 QA: compile/apksigner/badging verified in build output. Untested on Pixel; root actions need grant in official Magisk; module changes need reboot.
 Su prompt: SuRequestActivity grant/deny once/always, 10s auto-deny, icon/name/uid, policy+log store, Settings toggle, test trigger in Superuser. Honest limit: companion cannot intercept other su calls; Magisk daemon owns interception/policy.
 v0.2.0: fancy Magisk-mask color fade — animated gradient hero/orbs, icon-color extraction from installed Magisk (fallback teal/blue/violet/pink/orange/yellow palette), palette swatches, gradient primary/nav/su-grant, presets Magisk/Phantom/KernelSU-mono/APatch-green, fancy toggle in Settings. Fork UI plan: FORK_UI_PLAN.md. Cloned Magisk source NOT built (awaiting Cali go-ahead).

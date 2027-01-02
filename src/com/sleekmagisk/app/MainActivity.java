@@ -5,11 +5,11 @@ public class MainActivity extends Activity{
  int BG=0xFF000000,CARD=0xFF120A24,CARD1=0xFF1A0B26,CARD2=0xFF0D0618,TXT=0xFFFFFFFF,MUT=0xFFC4B5FD,ACC=0xFF7C3AED,PINK=0xFFFF4FD8;
  static final int TEAL=0xFF00E5CC,EMBER=0xFFFF7A18,SUCCESS=0xFF2EE66B,WARNING=0xFFFFC400,DANGER=0xFFFF3B5C; // state colors, always paired with icon+label
  TextView homeInfo;TextView homeStatus;Typeface poppins;Typeface font(){if(poppins==null){try{poppins=Typeface.createFromAsset(getAssets(),"fonts/poppins_regular.ttf");}catch(Exception e){poppins=Typeface.DEFAULT;}}return poppins;}
- SharedPreferences p;LinearLayout root,content,nav;String tab="Home";TextView status;ScrollView scrollView;ExecutorService ex=Executors.newSingleThreadExecutor();
+ SharedPreferences p;LinearLayout root,content,nav;BgView bgView;java.util.List<View> animViews=new java.util.ArrayList<>();java.util.List<View> navBtns=new java.util.ArrayList<>();java.util.List<String> navDests=new java.util.ArrayList<>();java.util.Map<String,TextView> sumViews=new java.util.HashMap<>();static java.util.Map<String,String> summaryCache=null;static long summaryAt=0;Switch zygiskSwitch;boolean zygiskUpdating=false;LinearLayout suIconsRow;View storageBarFill;String tab="Home";TextView status;ScrollView scrollView;ExecutorService ex=Executors.newSingleThreadExecutor();
  // Shared root state across tabs/rebuilds (static survives activity recreation; fresh process = not checked)
  static Boolean rootGranted=null;static String rootLabel="Root: not checked yet";
  java.util.List<Button> gatedBtns=new java.util.ArrayList<>();java.util.List<String> gatedBase=new java.util.ArrayList<>();java.util.List<Boolean> gatedExtra=new java.util.ArrayList<>();java.util.List<Integer> gatedStyle=new java.util.ArrayList<>();int showGen=0;
- void setRootState(Boolean granted,String label){rootGranted=granted;rootLabel=label;if(status!=null){int sc=Boolean.TRUE.equals(granted)?SUCCESS:Boolean.FALSE.equals(granted)?DANGER:WARNING;status.setText((Boolean.TRUE.equals(granted)?"● ":Boolean.FALSE.equals(granted)?"✗ ":"▲ ")+label);status.setTextColor(sc);GradientDrawable sd=new GradientDrawable();sd.setColor(blend(BG,sc,0.18f));sd.setCornerRadius(dp(12));sd.setStroke(dp(1),alpha(sc,0xAA));status.setBackground(sd);status.setContentDescription(label);}if(homeStatus!=null){homeStatus.setText(Boolean.TRUE.equals(granted)?"Root granted":Boolean.FALSE.equals(granted)?"Root not granted":"Checking root…");homeStatus.setTextColor(TXT);}for(int i=0;i<gatedBtns.size();i++)applyGate(gatedBtns.get(i),gatedBase.get(i),gatedExtra.get(i),gatedStyle.get(i));}
+ void setRootState(Boolean granted,String label){rootGranted=granted;rootLabel=label;if(status!=null){int sc=Boolean.TRUE.equals(granted)?SUCCESS:Boolean.FALSE.equals(granted)?DANGER:WARNING;status.setText((Boolean.TRUE.equals(granted)?"● ":Boolean.FALSE.equals(granted)?"✗ ":"▲ ")+label);status.setTextColor(sc);GradientDrawable sd=new GradientDrawable();sd.setColor(blend(BG,sc,0.18f));sd.setCornerRadius(dp(12));sd.setStroke(dp(1),alpha(sc,0xAA));status.setBackground(sd);status.setContentDescription(label);}refreshStatusTexts();for(int i=0;i<gatedBtns.size();i++)applyGate(gatedBtns.get(i),gatedBase.get(i),gatedExtra.get(i),gatedStyle.get(i));}
  // style: 0 secondary glass, 1 primary pink-violet gradient, 2 danger/disabled-action outline.
  // Disabled state must READ disabled: flat grey glass, no gradient, muted text, lock — custom
  // backgrounds ignore Android's disabled tint, so we swap the whole background here.
@@ -17,7 +17,10 @@ public class MainActivity extends Activity{
   if(!ok){b.setAlpha(0.55f);b.setText(base+" 🔒");b.setTextColor(0xFF8E84A8);
    GradientDrawable d=new GradientDrawable();d.setColor(0xFF17131F);d.setCornerRadius(dp(20));d.setStroke(dp(1),0x338E84A8);b.setBackground(d);return;}
   b.setAlpha(1f);b.setText(base);
-  if(style==1){b.setBackground(gradBg(20));b.setTextColor(Color.WHITE);}
+  if(style==3){GradientDrawable d=new GradientDrawable();d.setColor(0xFFB9F73C);d.setCornerRadius(dp(999));b.setBackground(d);b.setTextColor(0xFF0A1400);}
+  else if(style==4){GradientDrawable d=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,new int[]{0xFFFF7AC6,0xFF8B5CF6,0xFF6D5DF6});d.setCornerRadius(dp(999));b.setBackground(d);b.setTextColor(Color.WHITE);}
+  else if(style==5){GradientDrawable d=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,new int[]{0xFFEC4899,0xFF8B5CF6});d.setCornerRadius(dp(20));b.setBackground(d);b.setTextColor(Color.WHITE);}
+  else if(style==1){b.setBackground(gradBg(20));b.setTextColor(Color.WHITE);}
   else if(style==2){GradientDrawable d=new GradientDrawable();d.setColor(blend(BG,PINK,0.16f));d.setCornerRadius(dp(20));d.setStroke(dp(1),alpha(PINK,0x88));b.setBackground(d);b.setTextColor(PINK);}
   else{b.setBackground(cardBg(20));b.setTextColor(TXT);}}
  Button gate(Button b){return gate(b,true,0);}Button gate(Button b,boolean extra){return gate(b,extra,0);}
@@ -67,9 +70,25 @@ public class MainActivity extends Activity{
    {"chmod -r 777 /","world-writable system tree"},{"chmod 777 /system","world-writable system file"},
    {"curl ","downloads code at install/boot"},{"wget ","downloads code at install/boot"},
    {":(){","fork bomb"},{"reboot bootloader","reboots to bootloader"},{"reboot recovery","reboots to recovery"},
-   {"setprop persist.sys.safemode","tampers with safe mode"},{"rm -rf /sdcard","deletes shared storage"}};
+   {"setprop persist.sys.safemode","tampers with safe mode"},{"rm -rf /sdcard","deletes shared storage"},
+   {"> /dev/block","writes a block device directly"},{">/dev/block","writes a block device directly"},
+   {"blockdev --","changes a block device"},{"wipefs","wipes filesystem signatures"},
+   {"chmod -r 777","world-writable tree (recursive)"},{"chown -r ","recursive ownership change"},
+   {"setprop persist.","sets a persistent system property"},{"pm uninstall","uninstalls apps as root"},
+   {"magisk --sqlite","rewrites Magisk's own database"},{"magisk --denylist","rewrites the DenyList"},
+   {"rm -rf /data/adb","deletes Magisk's data (all modules + grants)"},
+   {"touch /data/adb/modules/","toggles other modules' flags"}};
   for(String[] pat:pats)if(t.contains(pat[0])&&!out.contains(pat[1]))out.add(pat[1]);
   if(t.matches("(?s).*\\b(curl|wget)\\b[^\\n]*\\|\\s*(sh|bash|ash).*")&&!out.contains("pipes downloaded code into a shell"))out.add("pipes downloaded code into a shell");
+  // rm -rf through a variable that walks up/out of the module folder
+  if(t.matches("(?s).*rm\\s+-[a-z]*r[a-z]*\\s+[^\\n]*(\\.\\./|\\$\\{?[a-z_]*\\}?/\\.\\.).*")&&!out.contains("recursive delete that walks out of its folder"))out.add("recursive delete that walks out of its folder");
+  return out;}
+ static java.util.List<String> sepolicyDanger(String txt){
+  java.util.List<String>out=new ArrayList<>();if(txt==null)return out;
+  for(String l:txt.toLowerCase().split("\n")){String t=l.trim();
+   if(t.startsWith("permissive"))out.add("sepolicy.rule makes a domain permissive");
+   else if(t.matches("allow\\s+\\*.*"))out.add("sepolicy.rule allows everything (allow *)");
+   else if(t.matches("allow\\s+\\S+\\s+\\*.*"))out.add("sepolicy.rule allows a domain against everything");}
   return out;}
  static java.util.List<String> propDanger(String txt){
   java.util.List<String>out=new ArrayList<>();if(txt==null)return out;
@@ -90,15 +109,174 @@ public class MainActivity extends Activity{
    if(ln.endsWith("/.replace"))r.add("REPLACES a whole system folder ("+n+") — a misplaced .replace hides stock files and bootloops");
    if(ln.contains("system/framework/")||ln.contains("system/bin/init")||ln.contains("libc.so")||ln.contains("system/lib64/lib")||ln.contains("vendor/lib")&&ln.endsWith(".so")){r.add("overlays critical system library/framework file: "+n);break;}}
   if(names.contains("uninstall.sh"))r.add("uninstall.sh runs when removed");
+  for(String n:names){if(n.startsWith("system/bin/")||n.startsWith("system/xbin/")){r.add("overlays a system binary ("+n+") — runs instead of the stock tool");break;}}
+  for(String n:names){if(n.startsWith("vendor/")){r.add("overlays vendor files — wrong-vendor files can break hardware/boot");break;}}
+  int sh=0;for(String n:names)if(n.endsWith(".sh"))sh++;
+  if(sh>4)r.add(sh+" shell scripts in the ZIP — all scanned, more code = more surface");
   return r;}
  // Staged success requires ALL of: installer exit 0, staged dir present, staged
  // module.prop id matches, quarantine disable flag written. Anything less = rollback.
  static boolean installLooksDone(String o){return o!=null&&o.contains("__EXIT__0")&&o.contains("__SLEEK_STAGED__")&&o.contains("__SLEEK_QUARANTINED__")&&!o.contains("! Installation failed")&&!o.contains("abort");}
+
+ // ===== v0.10/v0.11 pure logic (unit-tested) =====
+ // Mutation lock state: 0 clear, 1 change staged this boot (reboot to apply),
+ // 2 change applied by this boot (confirm clean boot), 3 boot id unreadable
+ // while a change is recorded (fail closed — never stack on an unknown boot).
+ static int mutationState(String boot,String lastMut,String pend,String pendBoot,String safeBoot){
+  boolean recorded=(pend!=null&&!pend.isEmpty())||(lastMut!=null&&!lastMut.isEmpty());
+  if(boot==null||boot.isEmpty())return recorded?3:0;
+  if(pend!=null&&!pend.isEmpty()&&pendBoot!=null&&!pendBoot.isEmpty()&&!pendBoot.equals(boot))return 2;
+  if(boot.equals(lastMut)||boot.equals(safeBoot))return 1;
+  if(pend!=null&&!pend.isEmpty()&&boot.equals(pendBoot))return 1;
+  return 0;}
+ // Other-manager staged changes found by shell probe: lines "staged:<id>" /
+ // "remove:<id>". Anything that is not the excluded id blocks a new mutation.
+ static java.util.List<String> stagedConflicts(String probe,String excludeId){
+  java.util.List<String>out=new ArrayList<>();if(probe==null)return out;
+  for(String l:probe.split("\n")){String t=l.trim();
+   if(t.startsWith("staged:")||t.startsWith("remove:")){String id=t.substring(t.indexOf(':')+1).trim();
+    if(validModuleId(id)&&!id.equals(excludeId)&&!out.contains(t))out.add(t);}}
+  return out;}
+ static int num(Map<String,String>m,String k){if(m==null)return -1;try{return Integer.parseInt(m.getOrDefault(k,"").trim());}catch(Exception e){return -1;}}
+ static long numL(Map<String,String>m,String k){if(m==null)return -1;try{return Long.parseLong(m.getOrDefault(k,"").trim());}catch(Exception e){return -1;}}
+ static class Conflict{String id;int sev;String title;String reason;String action;String actionLabel;
+  Conflict(String i,int sv,String t,String r,String a,String al){id=i;sev=sv;title=t;reason=r;action=a;actionLabel=al;}
+  String sig(){return id+"|"+title+"|"+reason;}}
+ // Conflicts from REAL data only. Unknown values produce no claim (except the
+ // explicit root-unknown row the caller renders separately). sev 2=danger
+ // 1=warning 0=info/suggestion. Every action key maps to a real existing flow.
+ static java.util.List<Conflict> detectConflicts(Map<String,String>sum,String pend,int mutState,
+   String watchdog,String lastCrash,String suspectId){
+  java.util.List<Conflict>out=new ArrayList<>();
+  boolean known=sum!=null&&"0".equals(sum.get("uid"));
+  boolean rootDenied=sum!=null&&sum.containsKey("uid")&&!"0".equals(sum.get("uid"))&&!sum.getOrDefault("uid","").isEmpty();
+  if(mutState==2)out.add(new Conflict("confirm_boot",2,"Confirm clean boot",
+   "\""+pend+"\" was applied by this reboot. If the phone is fine, confirm it — that becomes the trusted state and unlocks the next single change. If something broke, disable the suspect instead of stacking another change.",
+   "confirm_boot","✓ Confirm clean boot"));
+  else if(mutState==1)out.add(new Conflict("staged_this_boot",1,"One change staged — reboot to apply",
+   (pend==null||pend.isEmpty()?"A safe-direction change (disable/cancel)":pend)+" is the only module change for this boot. Reboot, confirm clean boot, then make the next change. Stacking is how bootloops get no culprit.",
+   "modules","Open Modules"));
+  else if(mutState==3)out.add(new Conflict("boot_unknown",2,"Boot state unreadable — changes locked",
+   "SleekGisk cannot read this boot's id while a change is recorded, so it fails closed: no new install/enable/remove until a reboot it can identify. Disable/Rescue still work.",
+   "modules","Open Modules / Rescue"));
+  if(watchdog!=null&&!watchdog.isEmpty()&&mutState!=2)
+   out.add(new Conflict("boot_watchdog",1,"Boot watchdog flagged a change",watchdog,"logs","View Logs"));
+  if(rootDenied)out.add(new Conflict("root_denied",2,"Root not granted",
+   "SleekGisk has no root, so module state cannot be read or changed. Grant SleekGisk in Magisk, then reopen.",
+   "root","Check root again"));
+  if(known){
+   int staged=num(sum,"mod_staged"),disabled=num(sum,"mod_disabled"),remove=num(sum,"mod_remove");
+   int zyMods=num(sum,"zygisk_mods"),pct=num(sum,"data_pct");long freeKb=numL(sum,"data_free_kb");
+   String dup=sum.getOrDefault("dup_ids","").replaceAll(",+$",""),bad=sum.getOrDefault("bad_ids","").replaceAll(",+$","");
+   if(staged>1)out.add(new Conflict("staged_stacked",2,staged+" module changes staged at once",
+    "More than one install/update is waiting for next reboot ("+staged+"). That is stacking — if boot breaks there is no single culprit. Cancel all but one in Modules before rebooting.",
+    "modules","Open Modules — cancel extras"));
+   else if(staged==1&&mutState==0)out.add(new Conflict("staged_other",1,"A module change is staged",
+    "One install/update is waiting for next reboot but SleekGisk did not stage it this boot (another manager, or an older session). Reboot and confirm clean boot before making another change, or cancel it in Modules.",
+    "modules","Open Modules"));
+   if(remove>0&&mutState==0)out.add(new Conflict("pending_remove",1,remove+" module(s) remove on reboot",
+    "A remove flag is set. Undo remove in Modules works until you reboot — after reboot the module and its uninstall.sh run for real.",
+    "modules","Open Modules — undo"));
+   if(!dup.isEmpty())out.add(new Conflict("dup_ids",2,"Duplicate module id: "+dup,
+    "Two module folders claim the same module.prop id. Magisk can load the wrong one or neither. Disable both, reboot, then keep only the one you trust.",
+    "modules","Open Modules"));
+   if(!bad.isEmpty())out.add(new Conflict("bad_ids",1,"Module id mismatch: "+bad,
+    "A module folder name does not match its module.prop id (or the id is not Magisk-strict). Updates/removes can target the wrong folder. SleekGisk blocks actions on unusual ids.",
+    "modules","Open Modules"));
+   if("0".equals(sum.get("zygisk"))&&zyMods>0)out.add(new Conflict("zygisk_off",1,"Zygisk is OFF but "+zyMods+" enabled module(s) need it",
+    "Enabled modules ship zygisk/ native code. With Zygisk off they silently do nothing (or half-work). Turn Zygisk on as the single change for a boot, or disable those modules.",
+    "zygisk_on","Turn Zygisk on"));
+   String dl=sum.getOrDefault("denylist","").toLowerCase();int dlN=num(sum,"denylist_n");
+   if(dlN>0&&dl.contains("not enforced"))out.add(new Conflict("denylist_off",0,"DenyList has "+dlN+" entries but is not enforced",
+    "Listed apps are not being hidden from root detection right now. SleekGisk shows DenyList read-only by design — enforcement is a Magisk setting.",
+    "superuser","View Superuser"));
+   if("Permissive".equals(sum.get("selinux")))out.add(new Conflict("selinux_permissive",1,"SELinux is Permissive",
+    "Something set SELinux permissive. That weakens Android's sandbox for every app, not just root. Usually a module or a manual setenforce 0 — check recent modules.",
+    "modules","Open Modules"));
+   if(pct>=90||(freeKb>=0&&freeKb<512*1024))out.add(new Conflict("storage_low",2,"Storage almost full",
+    "/data is "+(pct>=0?pct+"% used":"nearly full")+(freeKb>=0?" ("+sizeLabel(freeKb)+" free)":"")+". Module installs, snapshots and backups can fail or half-write. Free space before changing modules.",
+    "modules","Open Modules"));
+   else if(pct>=85)out.add(new Conflict("storage_warn",1,"Storage getting full",
+    "/data is "+pct+"% used. Free some space before the next module change so snapshots/backups cannot half-write.",
+    "modules","Open Modules"));
+   if(sum.getOrDefault("magisk_v","").isEmpty())out.add(new Conflict("magisk_missing",1,"Root works but Magisk version unreadable",
+    "su answered as uid 0 but `magisk -v` returned nothing. The daemon may be a fork/hidden, or Magisk is damaged. Check Device & root combos before changing modules.",
+    "device","Open Device checks"));
+   if(disabled>0)out.add(new Conflict("disabled_mods",0,disabled+" module(s) disabled / quarantined",
+    "Disabled modules do not load — that is the safe state, and where quarantine installs land. Enable one at a time (one change per boot) when you are ready to test it.",
+    "modules","Open Modules"));
+  }
+  if(lastCrash!=null&&!lastCrash.isEmpty())
+   out.add(new Conflict("last_crash",0,"SleekGisk crash recorded",lastCrash+" — full trace is in Logs. Nothing was changed by the crash itself.",
+    "logs","View Logs"));
+  if(mutState==2&&suspectId!=null&&validModuleId(suspectId))
+   out.add(new Conflict("disable_suspect",1,"Something broken? Disable the suspect",
+    "The last change touched "+suspectId+". Disabling it (snapshot first) is the safe direction and is never locked. Then reboot and confirm.",
+    "disable_suspect","Disable "+suspectId));
+  return out;}
+ static java.util.List<Conflict> visibleConflicts(java.util.List<Conflict>all,java.util.Set<String>dismissed){
+  java.util.List<Conflict>out=new ArrayList<>();
+  for(Conflict c:all)if(dismissed==null||!dismissed.contains(c.sig()))out.add(c);
+  return out;}
+ // Migration checks: each row {status,label,plain} status pass/warn/fail.
+ // Fail = wizard cannot proceed. Warn = proceed only with eyes open.
+ static java.util.List<String[]> migChecks(Map<String,String>m,boolean magiskAppPresent,boolean sleekAllowed,int mutState){
+  java.util.List<String[]>out=new ArrayList<>();
+  boolean root=m!=null&&"0".equals(m.get("uid"));
+  out.add(new String[]{root?"pass":"fail","Root works",root?"su answered as uid 0.":"Grant SleekGisk root in Magisk first — migration cannot read anything without it."});
+  String mv=m==null?"":m.getOrDefault("magisk_v","");
+  out.add(new String[]{!mv.isEmpty()?"pass":"fail","Magisk daemon",!mv.isEmpty()?"Magisk "+mv+" is running. The daemon + boot patch stay exactly as they are — only the manager app changes.":"Magisk version unreadable. Reboot once and re-check; do not uninstall anything."});
+  out.add(new String[]{sleekAllowed?"pass":"fail","SleekGisk already allowed forever",
+   sleekAllowed?"SleekGisk has a permanent allow policy, so root prompts keep working after the Magisk app is gone."
+   :"Allow SleekGisk forever in Magisk first. The Magisk app handles su prompts — removing it before SleekGisk is allowed can lock new root requests out."});
+  int mods=num(m==null?new HashMap<>():m,"mod_total"),staged=num(m==null?new HashMap<>():m,"mod_staged");
+  out.add(new String[]{mods>=0?"pass":"fail","Modules readable",mods>=0?mods+" module(s) in /data/adb/modules will stay in place and come under SleekGisk management.":"Module folder unreadable — stop here."});
+  out.add(new String[]{staged==0&&mutState==0?"pass":"fail","No pending module change",
+   staged==0&&mutState==0?"Nothing staged, nothing awaiting confirm-boot. Clean slate."
+   :"A module change is staged or awaiting confirm-boot. Reboot, confirm clean boot, then migrate — never migrate mid-change."});
+  String zy=m==null?"":m.getOrDefault("zygisk","");
+  out.add(new String[]{("0".equals(zy)||"1".equals(zy))?"pass":"warn","Zygisk state",
+   "1".equals(zy)?"Zygisk ON — recorded in backup, unchanged by migration.":"0".equals(zy)?"Zygisk OFF — recorded in backup, unchanged by migration.":"Zygisk state unreadable — backup will note unknown; verify after."});
+  long freeKb=numL(m==null?new HashMap<>():m,"data_free_kb");
+  out.add(new String[]{freeKb<0?"warn":freeKb>=512*1024?"pass":"fail","Storage for backup",
+   freeKb<0?"Free space unknown — backup step verifies its own writes.":sizeLabel(freeKb)+" free on /data."+(freeKb>=512*1024?"":" Free at least 512 MB first so the backup cannot half-write.")});
+  String img=m==null?"":m.getOrDefault("boot_img","");
+  out.add(new String[]{!img.isEmpty()?"pass":"warn","Rollback boot image",
+   !img.isEmpty()?"Found in Download: "+img+" — name/size/hash go in the backup."
+   :"No boot/init_boot .img in Download. App-only migration does not touch boot, but a rollback image (stock + patched, copy off-phone) is your way back if anything ever breaks boot. Recommended before uninstalling."});
+  int batt=num(m==null?new HashMap<>():m,"battery");
+  out.add(new String[]{batt<0?"warn":batt>=30?"pass":"warn","Battery",
+   batt<0?"Battery unknown — plug in for the reboot step.":batt+"%"+(batt>=30?".":" — charge to 30%+ or plug in before the reboot step.")});
+  out.add(new String[]{magiskAppPresent?"pass":"warn","Magisk app",
+   magiskAppPresent?"Official Magisk app found — it is uninstalled LAST, only after the test step passes, and only the app (never root/images)."
+   :"No official Magisk app package found (already removed, or hidden/renamed). Uninstall step will be skipped; nothing blind is removed."});
+  return out;}
+ static boolean migCanProceed(java.util.List<String[]>checks){
+  for(String[] c:checks)if("fail".equals(c[0]))return false;return true;}
+ // Per-item migration test: baseline (at backup) vs now. Row {pass/fail,label,plain}
+ static java.util.List<String[]> migTest(Map<String,String>base,Map<String,String>now,java.util.List<String>baseIds,java.util.List<String>nowIds){
+  java.util.List<String[]>out=new ArrayList<>();
+  out.add(new String[]{"0".equals(now.get("uid"))?"pass":"fail","Root still works","0".equals(now.get("uid"))?"su answered as uid 0 under SleekGisk management.":"Root stopped answering — rollback: reinstall the Magisk app, restore backup."});
+  String bv=base.getOrDefault("magisk_v",""),nv=now.getOrDefault("magisk_v","");
+  out.add(new String[]{!nv.isEmpty()&&nv.equals(bv)?"pass":"fail","Magisk daemon unchanged","Was "+(bv.isEmpty()?"?":bv)+", now "+(nv.isEmpty()?"unreadable":nv)+"."});
+  for(String id:baseIds)out.add(new String[]{nowIds.contains(id)?"pass":"fail","Module "+id,nowIds.contains(id)?"Present in /data/adb/modules.":"MISSING — rollback before uninstalling anything."});
+  String[][] counts={{"mod_enabled","Enabled modules"},{"mod_disabled","Disabled modules"},{"su_allowed","Superuser grants"},{"denylist_n","DenyList entries"},{"settings_n","Magisk settings"}};
+  for(String[] c:counts){int b=num(base,c[0]),n=num(now,c[0]);
+   if(b<0&&n<0)out.add(new String[]{"pass",c[1],"Unreadable before and after — nothing claimed."});
+   else out.add(new String[]{n>=b?"pass":"fail",c[1],"Was "+b+", now "+n+"."+(n>=b?"":" Dropped — rollback before uninstalling.")});}
+  String bz=base.getOrDefault("zygisk",""),nz=now.getOrDefault("zygisk","");
+  out.add(new String[]{bz.equals(nz)?"pass":"fail","Zygisk unchanged","Was "+bz+", now "+nz+"."});
+  return out;}
+ static boolean migTestPassed(java.util.List<String[]>rows){
+  for(String[] r:rows)if("fail".equals(r[0]))return false;return !rows.isEmpty();}
+ // Countdown: returns next second to show, 0 = fire reboot, -1 = cancelled/stopped.
+ static int countdownNext(int cur,boolean cancelled){if(cancelled||cur<0)return -1;return cur-1;}
+
  // Snapshot of every module flag, taken BEFORE any change; restore puts flags back exactly.
  static final String SNAPSHOT="mkdir -p /sdcard/Download/sleekgisk-backup/snapshots /data/adb/sleekgisk; ts=$(date +%Y%m%d-%H%M%S); : > /data/adb/sleekgisk/module-states.txt; : > /data/adb/sleekgisk/module-hashes.txt; for d in /data/adb/modules/*/; do [ -d \"$d\" ] || continue; id=$(basename \"$d\"); case \"$id\" in *[!A-Za-z0-9._-]*|.*) continue;; esac; st=enabled; [ -f \"$d/disable\" ] && st=disabled; [ -f \"$d/remove\" ] && st=remove; echo \"$id $st\" >> /data/adb/sleekgisk/module-states.txt; for f in module.prop post-fs-data.sh service.sh customize.sh uninstall.sh action.sh system.prop sepolicy.rule; do [ -f \"$d/$f\" ] && sha256sum \"$d/$f\" >> /data/adb/sleekgisk/module-hashes.txt; done; done; ls /data/adb/post-fs-data.d /data/adb/service.d > /data/adb/sleekgisk/general-scripts.txt 2>/dev/null; cp /data/adb/sleekgisk/module-states.txt \"/sdcard/Download/sleekgisk-backup/snapshots/$ts.txt\" 2>/dev/null; cp /data/adb/sleekgisk/module-states.txt /sdcard/Download/sleekgisk-backup/module-states.txt 2>/dev/null; ls -t /sdcard/Download/sleekgisk-backup/snapshots/*.txt 2>/dev/null | tail -n +11 | while read f; do rm -f \"$f\"; done; echo __SLEEK_SNAPSHOT__; cat /data/adb/sleekgisk/module-states.txt";
  // Restore = back to snapshot AND quarantine anything not in it (the new culprit),
  // AND cancel every staged install/update. Unknown modules get disabled, never deleted.
- static final String RESTORE_SNAPSHOT="[ -f /data/adb/sleekgisk/module-states.txt ] || { echo __SLEEK_NO_SNAPSHOT__; exit 0; }; while read id st; do case \"$id\" in *[!A-Za-z0-9._-]*|.*) continue;; esac; [ -d \"/data/adb/modules/$id\" ] || continue; case \"$st\" in disabled) touch \"/data/adb/modules/$id/disable\"; rm -f \"/data/adb/modules/$id/remove\";; remove) touch \"/data/adb/modules/$id/remove\";; *) rm -f \"/data/adb/modules/$id/disable\" \"/data/adb/modules/$id/remove\";; esac; done < /data/adb/sleekgisk/module-states.txt; for d in /data/adb/modules/*/; do [ -d \"$d\" ] || continue; id=$(basename \"$d\"); grep -q \"^$id \" /data/adb/sleekgisk/module-states.txt || { touch \"$d/disable\"; rm -f \"$d/remove\"; echo quarantined=$id; }; done; for d in /data/adb/modules_update/*/; do [ -d \"$d\" ] || continue; id=$(basename \"$d\"); case \"$id\" in *[!A-Za-z0-9._-]*|.*) continue;; esac; rm -rf \"/data/adb/modules_update/$id\"; echo cancelled_staged=$id; done; echo __SLEEK_RESTORED__";
+ static final String RESTORE_SNAPSHOT="cp /data/adb/sleekgisk/module-states.txt /data/adb/sleekgisk/module-states.trusted.txt 2>/dev/null; : > /data/adb/sleekgisk/module-states.pre-restore.txt; for d in /data/adb/modules/*/; do [ -d \"$d\" ] || continue; id=$(basename \"$d\"); st=enabled; [ -f \"$d/disable\" ] && st=disabled; [ -f \"$d/remove\" ] && st=remove; echo \"$id $st\" >> /data/adb/sleekgisk/module-states.pre-restore.txt; done; [ -f /data/adb/sleekgisk/module-states.txt ] || { echo __SLEEK_NO_SNAPSHOT__; exit 0; }; while read id st; do case \"$id\" in *[!A-Za-z0-9._-]*|.*) continue;; esac; [ -d \"/data/adb/modules/$id\" ] || continue; case \"$st\" in disabled) touch \"/data/adb/modules/$id/disable\"; rm -f \"/data/adb/modules/$id/remove\";; remove) touch \"/data/adb/modules/$id/remove\";; *) rm -f \"/data/adb/modules/$id/disable\" \"/data/adb/modules/$id/remove\";; esac; done < /data/adb/sleekgisk/module-states.txt; for d in /data/adb/modules/*/; do [ -d \"$d\" ] || continue; id=$(basename \"$d\"); grep -q \"^$id \" /data/adb/sleekgisk/module-states.txt || { touch \"$d/disable\"; rm -f \"$d/remove\"; echo quarantined=$id; }; done; for d in /data/adb/modules_update/*/; do [ -d \"$d\" ] || continue; id=$(basename \"$d\"); case \"$id\" in *[!A-Za-z0-9._-]*|.*) continue;; esac; rm -rf \"/data/adb/modules_update/$id\"; echo cancelled_staged=$id; done; echo __SLEEK_RESTORED__";
  static String compatWhy(boolean okApi,boolean okBrand,boolean okArch,boolean okRoot){if(okApi&&okBrand&&okArch&&okRoot)return "Compatible with this phone (local check)";StringBuilder b=new StringBuilder("Incompatible:");if(!okApi)b.append(" Android API too low.");if(!okBrand)b.append(" wrong brand/ROM.");if(!okArch)b.append(" wrong arch.");if(!okRoot)b.append(" root method mismatch.");return b.toString();}
  // Roast lines for already-allowed apps calling su again (Cali request)
  static final String[] ROASTS={
@@ -171,25 +349,42 @@ public class MainActivity extends Activity{
    strip.setShader(new LinearGradient(off,0,off+W*2,0,cols,null,Shader.TileMode.CLAMP));
    cv.drawRect(0,0,W,dp(3),strip);
    Paint line=new Paint();line.setColor(alpha(pal[0],0x55));cv.drawRect(dp(18),H-dp(1),W-dp(18),H,line);}}
- void startFade(){stopFade();if(fadeView==null||!p.getBoolean("fancy_fade",true)||p.getBoolean("reduce_motion",false))return;try{if(android.provider.Settings.Global.getFloat(getContentResolver(),android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,1f)==0f)return;}catch(Exception ignored){}
-  fadeAnim=ValueAnimator.ofFloat(0f,1f);fadeAnim.setDuration(9000);fadeAnim.setRepeatCount(ValueAnimator.INFINITE);
+ float bgSpeed(){return Math.max(0.25f,Math.min(2f,p.getInt("bg_speed",100)/100f));}
+ float bgIntensity(){return Math.max(0f,Math.min(1f,p.getInt("bg_intensity",70)/100f));}
+ int bgStyle(){int v=p.getInt("bg_style",0);if(v!=0)return Math.max(1,Math.min(5,v)); // 1 scanline 2 ring 3 aurora 4 grid 5 off
+  return defaultBgStyle(preset());}
+ void startFade(){stopFade();boolean legacy=fadeView!=null&&p.getBoolean("fancy_fade",true);
+  boolean bg=bgView!=null&&p.getBoolean("bg_anim_on",true)&&bgStyle()!=5;
+  if(!legacy&&!bg)return;if(p.getBoolean("reduce_motion",false))return;
+  try{if(android.provider.Settings.Global.getFloat(getContentResolver(),android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,1f)==0f)return;}catch(Exception ignored){}
+  fadeAnim=ValueAnimator.ofFloat(0f,1f);fadeAnim.setDuration((long)(12000/bgSpeed()));fadeAnim.setRepeatCount(ValueAnimator.INFINITE);
   fadeAnim.setInterpolator(new android.view.animation.LinearInterpolator());
-  fadeAnim.addUpdateListener(a->{fadeView.phase=(float)a.getAnimatedValue();fadeView.invalidate();});fadeAnim.start();}
+  fadeAnim.addUpdateListener(a->{float ph=(float)a.getAnimatedValue();
+   if(fadeView!=null){fadeView.phase=ph;fadeView.invalidate();}
+   if(bgView!=null){bgView.phase=ph;bgView.invalidate();}
+   for(View v:animViews){if(v instanceof RingView)((RingView)v).phase=ph;v.invalidate();}});fadeAnim.start();}
  void stopFade(){if(fadeAnim!=null){fadeAnim.cancel();fadeAnim=null;}}
  public void onBackPressed(){if(!tab.equals("Home"))show("Home");else super.onBackPressed();}
  public void onConfigurationChanged(android.content.res.Configuration nc){super.onConfigurationChanged(nc);String t=tab;build();show(t);}
  protected void onDestroy(){stopFade();ex.shutdownNow();super.onDestroy();}
- protected void onPause(){stopFade();super.onPause();}
+ protected void onPause(){stopFade();cancelCountdown("app backgrounded");super.onPause();}
  protected void onResume(){super.onResume();startFade();}
  static boolean autoChecked=false;
- GradientDrawable gradBg(int r){GradientDrawable g=new GradientDrawable();if(preset()==0){g.setColor(ACC);}else{g.setOrientation(GradientDrawable.Orientation.LEFT_RIGHT);g.setColors(new int[]{PINK,ACC});}g.setCornerRadius(dp(999));return g;}
- // Dev made presets: full layouts, not recolors. 0 Minimal, 1 Kyubi Shrine, 2 Mischief Fox
- int preset(){return p==null?0:Math.max(0,Math.min(2,p.getInt("dev_preset",0)));}
- String[] PRESETS={"Modern Minimal Kitsune","Kyubi Shrine","Mischief Fox"};
- String[] PRESET_SUB={"Minimal \u00b7 AMOLED \u00b7 Zen","Mythic \u00b7 Reverent \u00b7 Guardian","Playful \u00b7 Bouncy \u00b7 Mischievous"};
+ GradientDrawable gradBg(int r){GradientDrawable g=new GradientDrawable();if(preset()==3){g.setColor(ACC);}else if(preset()==0){g.setColor(0xFFB9F73C);}else{g.setOrientation(GradientDrawable.Orientation.LEFT_RIGHT);g.setColors(new int[]{PINK,ACC});}g.setCornerRadius(dp(999));return g;}
+ // Dev made presets: full layouts, not recolors. Cali pick Jan 2 2027: 0 Ops Timeline
+ // (DEFAULT, exact concept), 1 Reactor, 2 Bento Vault; legacy kept so nobody's
+ // explicit pick is reset: 3 Modern Minimal, 4 Kyubi Shrine, 5 Mischief Fox.
+ static final int P_OPS=0,P_REACTOR=1,P_BENTO=2,P_MINIMAL=3,P_KYUBI=4,P_MISCHIEF=5;
+ int preset(){return p==null?0:Math.max(0,Math.min(5,p.getInt("dev_preset",0)));}
+ boolean isConcept(){return preset()<=2;}
+ static int migratedPreset(int old){return Math.max(0,Math.min(2,old))+3;} // v0.8 0/1/2 -> v0.9 3/4/5
+ static int defaultBgStyle(int preset){return preset==0?1:preset==1?2:3;} // scanline/ring/aurora
+ String[] PRESETS={"Ops Timeline","Reactor","Bento Vault","Modern Minimal Kitsune","Kyubi Shrine","Mischief Fox"};
+ String[] PRESET_SUB={"Boot story \u00b7 rail nav \u00b7 lime mono","Reactor ring \u00b7 quick actions \u00b7 dock","Bento grid \u00b7 glanceable tiles \u00b7 no dock","Minimal \u00b7 AMOLED \u00b7 Zen","Mythic \u00b7 Reverent \u00b7 Guardian","Playful \u00b7 Bouncy \u00b7 Mischievous"};
+ int[][] presetSwatches(){return new int[][]{{0xFFB9F73C,0xFF22D3EE},{0xFFFF4FD8,0xFF7C3AED},{0xFF8B5CF6,0xFF22D3EE},{0xFFA78BFA,0xFF7C6CF0},{0xFFFF4FD8,0xFF7C3AED},{0xFFFF5C8A,0xFF00E5CC}};}
  // name, bg, card, accent, accent2, muted
  String[][] THEMES={
-  {"Modern Minimal Kitsune","#000000","#050508","#A78BFA","#7C6CF0","#9A93B8"},
+  {"Concept colors (preset default)","#000000","#050508","#A78BFA","#7C6CF0","#9A93B8"},
   {"Phantom Violet","#000000","#120A24","#8B5CF6","#EC4899","#B8A8D8"},
   {"Cyber Mask","#000000","#08131A","#22D3EE","#EC407A","#A8C8D8"},
   {"Mono AMOLED","#000000","#0A0A0A","#F5F0FF","#9E9E9E","#B8B8B8"},
@@ -239,7 +434,13 @@ public class MainActivity extends Activity{
   Button mag=btn("Magisk log tail (root)",false);mag.setOnClickListener(v->run("tail -n 80 /data/adb/magisk.log 2>/dev/null || echo no magisk.log",o->{out.setText(o);appendLog("LOG","viewed magisk.log tail");}));c.addView(mag);
   Button clr=btn("Clear SleekGisk log",false);clr.setOnClickListener(v->confirm("Clear log?","Deletes sleekgisk.log only. Modules/policies untouched.",()->{try{logFile().delete();}catch(Exception ignored){}appendLog("LOG","log cleared by user");show("Logs");}));c.addView(clr);
   content.addView(c);}
- protected void onCreate(Bundle b){super.onCreate(b);p=getSharedPreferences("sleek",0);installCrashLogger();bootWatchdog();appendLog("APP","launch tab="+p.getString("start_tab","Home"));if(!p.getBoolean("concept3_minimal",false))p.edit().putBoolean("concept3_minimal",true).putInt("theme",0).putInt("banner",5).putInt("display_mode",0).apply();applyTheme();build();show(p.getString("start_tab","Home"));
+ protected void onCreate(Bundle b){super.onCreate(b);p=getSharedPreferences("sleek",0);installCrashLogger();bootWatchdog();appendLog("APP","launch tab="+p.getString("start_tab","Home"));if(!p.getBoolean("concept3_minimal",false))p.edit().putBoolean("concept3_minimal",true).putInt("theme",0).putInt("banner",5).putInt("display_mode",0).apply();
+  // v0.9 one-time preset remap: explicit old picks keep their layout
+  // (0 Minimal->3, 1 Kyubi->4, 2 Mischief->5). No explicit pick = new
+  // default Ops Timeline. Nothing else is touched.
+  if(!p.getBoolean("preset_v09",false)){SharedPreferences.Editor e=p.edit().putBoolean("preset_v09",true);
+   if(p.contains("dev_preset"))e.putInt("dev_preset",migratedPreset(p.getInt("dev_preset",0)));
+   e.apply();}applyTheme();build();show(p.getString("start_tab","Home"));
   // Cali: auto-grab su every open (toggle in Settings > Behavior, default on)
   if(p.getBoolean("auto_su",true))requestSu();}
  void requestSu(){setRootState(null,"Root: requesting su…");
@@ -255,12 +456,24 @@ public class MainActivity extends Activity{
   int mode=p.getInt("display_mode",0); // 0 AMOLED baseline, 1 Dark, 2 Light (optional)
   if(mode==1){BG=blend(BG,0xFF1A1426,0.55f);CARD=blend(CARD,0xFF241A38,0.45f);}
   if(mode==2){BG=0xFFF6F2FF;CARD=0xFFFFFFFF;TXT=0xFF1B102E;MUT=0xFF5B4A7A;}else{TXT=0xFFFFFFFF;}
+  // Theme 0 = exact concept colors for the chosen preset (Cali pick).
+  // Simple themes (1+) only recolor over the preset layout.
+  if(i==0&&mode!=2){switch(preset()){
+   case P_OPS:BG=0xFF050607;CARD=0xFF0C1013;ACC=0xFFB9F73C;ACC2=0xFF22D3EE;PINK=ACC;MUT=0xFF9AA7AD;TXT=0xFFFFFFFF;break;
+   case P_REACTOR:BG=0xFF070512;CARD=0xFF14102A;ACC=0xFF8B5CF6;ACC2=0xFFFF4FD8;PINK=0xFFFF4FD8;MUT=0xFFB9B3D9;TXT=0xFFFFFFFF;break;
+   case P_BENTO:BG=0xFF05070D;CARD=0xFF0D1220;ACC=0xFF8B5CF6;ACC2=0xFF22D3EE;PINK=0xFFFF4FD8;MUT=0xFFA7B0C4;TXT=0xFFFFFFFF;break;
+   case P_KYUBI:case P_MISCHIEF:BG=0xFF000000;CARD=0xFF120A24;ACC=0xFF8B5CF6;ACC2=0xFFEC4899;PINK=0xFFFF4FD8;MUT=0xFFB8A8D8;TXT=0xFFFFFFFF;break;
+   default:BG=0xFF000000;CARD=0xFF050508;ACC=0xFFA78BFA;ACC2=0xFF7C6CF0;PINK=ACC;MUT=0xFF9A93B8;TXT=0xFFFFFFFF;}}
   // Kitsune glass card gradient (Hub tokens): violet glass top -> near-black bottom
   CARD1=blend(CARD,PINK,0.07f);CARD2=blend(CARD,0xFF000000,0.45f);
   int[] f=activeFade();p.edit().putInt("ui_bg",BG).putInt("ui_card",CARD).putInt("ui_card1",CARD1).putInt("ui_card2",CARD2).putInt("ui_acc",ACC).putInt("ui_mut",MUT).putInt("ui_fade0",f[0]).putInt("ui_fade1",f[1]).apply();}
  int dp(int v){return (int)(v*getResources().getDisplayMetrics().density);}
  GradientDrawable bg(int c,int r){GradientDrawable g=new GradientDrawable();g.setColor(c);g.setCornerRadius(dp(r));g.setStroke(dp(1),alpha(MUT,0x33));return g;}
- GradientDrawable cardBg(int r){GradientDrawable g=new GradientDrawable();if(preset()==0){g.setColor(CARD);g.setCornerRadius(dp(Math.min(r,14)));g.setStroke(dp(1),alpha(MUT,0x26));}else{g.setOrientation(GradientDrawable.Orientation.TOP_BOTTOM);g.setColors(new int[]{CARD1,CARD2});g.setCornerRadius(dp(24));g.setStroke(dp(1),alpha(PINK,0x44));}return g;}
+ GradientDrawable cardBg(int r){GradientDrawable g=new GradientDrawable();
+  if(preset()==P_OPS){g.setColor(CARD);g.setCornerRadius(dp(14));g.setStroke(dp(1),0xFF22303A);}
+  else if(preset()==P_MINIMAL){g.setColor(CARD);g.setCornerRadius(dp(Math.min(r,14)));g.setStroke(dp(1),alpha(MUT,0x26));}
+  else if(isConcept()){g.setOrientation(GradientDrawable.Orientation.TOP_BOTTOM);g.setColors(new int[]{CARD1,CARD2});g.setCornerRadius(dp(20));g.setStroke(dp(1),alpha(ACC,0x55));}
+  else{g.setOrientation(GradientDrawable.Orientation.TOP_BOTTOM);g.setColors(new int[]{CARD1,CARD2});g.setCornerRadius(dp(24));g.setStroke(dp(1),alpha(PINK,0x44));}return g;}
  void styleInput(EditText e){e.setBackground(cardBg(16));e.setPadding(dp(16),dp(12),dp(16),dp(12));e.setHintTextColor(alpha(MUT,0x99));
   LinearLayout.LayoutParams l=new LinearLayout.LayoutParams(-1,-2);l.setMargins(0,dp(6),0,dp(6));e.setLayoutParams(l);}
  void styleSwitch(Switch s){try{int[][] st={{android.R.attr.state_checked},{-android.R.attr.state_checked}};
@@ -311,12 +524,14 @@ public class MainActivity extends Activity{
   else r.addView(tv("›",20,MUT,false));
   if(tabDest!=null){r.setClickable(true);r.setOnClickListener(v->show(tabDest));}
   wrap.addView(r);wrap.addView(hairline());return wrap;}
- void build(){stopFade();root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(BG);
+ void build(){stopFade();animViews.clear();navBtns.clear();navDests.clear();bgView=null;fadeView=null;
+  if(isConcept()){buildConcept();return;}
+  root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(BG);
   // Concept3 top bar: line fox, SleekGisk / MINIMAL, search, overflow — flat black, no hero banner
   LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setPadding(dp(18),dp(14),dp(18),dp(10));
-  top.addView(assetImg(preset()==1?"kyubi-logo.png":preset()==2?"mischief-logo.png":"kitsune-logo.png"),new LinearLayout.LayoutParams(dp(40),dp(40)));
+  top.addView(assetImg(preset()==P_KYUBI?"kyubi-logo.png":preset()==P_MISCHIEF?"mischief-logo.png":"kitsune-logo.png"),new LinearLayout.LayoutParams(dp(40),dp(40)));
   LinearLayout ttl=new LinearLayout(this);ttl.setOrientation(1);ttl.setPadding(dp(10),0,0,0);
-  ttl.addView(tv("SleekGisk",18,TXT,false));TextView mn=tv(preset()==1?"K Y U B I   S H R I N E":preset()==2?"\u2726 Mischief Mode":"M I N I M A L",9,preset()==2?PINK:MUT,false);ttl.addView(mn);top.addView(ttl,new LinearLayout.LayoutParams(0,-2,1));
+  ttl.addView(tv("SleekGisk",18,TXT,false));TextView mn=tv(preset()==P_KYUBI?"K Y U B I   S H R I N E":preset()==P_MISCHIEF?"\u2726 Mischief Mode":"M I N I M A L",9,preset()==P_MISCHIEF?PINK:MUT,false);ttl.addView(mn);top.addView(ttl,new LinearLayout.LayoutParams(0,-2,1));
   status=tv("",11,MUT,false);status.setVisibility(View.GONE);top.addView(status);
   Button search=new Button(this);search.setText("⌕");search.setTextSize(20);search.setTextColor(TXT);search.setBackground(bg(0x00000000,999));search.setContentDescription("Search SleekGisk");search.setOnClickListener(v->show("Search"));top.addView(search,new LinearLayout.LayoutParams(dp(44),dp(44)));
   Button more=new Button(this);more.setText("···");more.setTextSize(18);more.setTextColor(TXT);more.setBackground(bg(0x00000000,999));more.setContentDescription("Menu");more.setOnClickListener(v->overflowMenu());top.addView(more,new LinearLayout.LayoutParams(dp(44),dp(44)));
@@ -326,25 +541,50 @@ public class MainActivity extends Activity{
   root.addView(hairline());
   scrollView=new ScrollView(this);content=new LinearLayout(this);content.setOrientation(1);content.setPadding(0,dp(4),0,dp(20));scrollView.addView(content);root.addView(scrollView,new LinearLayout.LayoutParams(-1,0,1));
   nav=null;setContentView(root);startFade();} // no bottom tabs: home rows + top bar navigate
- void show(String t){tab=t;showGen++;gatedBtns.clear();gatedBase.clear();gatedExtra.clear();gatedStyle.clear();content.removeAllViews();
-  if(!t.equals("Home")){LinearLayout back=new LinearLayout(this);back.setPadding(dp(16),dp(6),dp(16),0);Button bb=btn("\u2039  Home",false);bb.setLayoutParams(new LinearLayout.LayoutParams(dp(120),-2));bb.setOnClickListener(v->show("Home"));back.addView(bb);content.addView(back);}
+ void show(String t){if(migCountdown>=0&&!t.equals("Backup"))cancelCountdown("navigated away from wizard");tab=t;showGen++;gatedBtns.clear();gatedBase.clear();gatedExtra.clear();gatedStyle.clear();sumViews.clear();homeStatus=null;homeInfo=null;zygiskSwitch=null;suIconsRow=null;storageBarFill=null;content.removeAllViews();refreshNav();
+  boolean primary=t.equals("Home")||t.equals("Modules")||t.equals("Superuser")||t.equals("Terminal")||t.equals("Settings");
+  if(!t.equals("Home")&&!(isConcept()&&primary)){LinearLayout back=new LinearLayout(this);back.setPadding(dp(16),dp(6),dp(16),0);Button bb=btn("\u2039  Home",false);bb.setLayoutParams(new LinearLayout.LayoutParams(dp(120),-2));bb.setOnClickListener(v->show("Home"));back.addView(bb);content.addView(back);}
+  if(preset()==P_BENTO&&(t.equals("Modules")||t.equals("Settings")))content.addView(bentoSegmented(t));
   if(t.equals("Home"))home();else if(t.equals("Search"))searchScreen();else if(t.equals("Presets"))presetsScreen();else if(t.equals("Backup"))backupScreen();else if(t.equals("About"))aboutScreen();else if(t.equals("Device")||t.equals("Misc"))device();else if(t.equals("Modules"))modules();else if(t.equals("Repos"))repos();else if(t.equals("Superuser"))superuser();else if(t.equals("AddSu"))addSuScreen();else if(t.equals("Terminal"))terminal();else if(t.equals("Logs"))logsScreen();else settings();}
 
- String bootId(){try{return new String(java.nio.file.Files.readAllBytes(new File("/proc/sys/kernel/random/boot_id").toPath()),"UTF-8").trim();}catch(Exception e){return "";}}
+ String bootId(){try{String b=new String(java.nio.file.Files.readAllBytes(new File("/proc/sys/kernel/random/boot_id").toPath()),"UTF-8").trim();if(!b.isEmpty())return b;}catch(Exception e){}
+  // Fallback boot identity (wall-clock minute this boot started) so the
+  // one-per-boot lock still works if boot_id is unreadable on a weird ROM.
+  return "wall"+((System.currentTimeMillis()-SystemClock.elapsedRealtime())/60000);}
  // ONE module mutation per boot, across install/enable/remove/update. Disable,
  // cancel-staged and undo-remove are the safe direction and are never locked.
  // After the reboot that applies a change, the next mutation stays locked until
  // the user confirms that boot was clean (that confirmation = new trusted state).
- boolean mutationBlocked(){String b=bootId();if(b.isEmpty())return false;
-  if(b.equals(p.getString("last_mutation_boot",""))||b.equals(p.getString("last_install_boot","")))return true;
-  String pend=p.getString("pending_change","");String pendBoot=p.getString("pending_change_boot","");
-  return !pend.isEmpty()&&!pendBoot.isEmpty()&&!pendBoot.equals(b);}
- String mutationBlockWhy(){String pend=p.getString("pending_change","");
-  if(!pend.isEmpty()&&!bootId().equals(p.getString("pending_change_boot","")))return "🛑 Confirm clean boot first: \""+pend+"\" was applied by this reboot. If the phone is fine, tap Confirm clean boot in Modules. No new module change until then — one culprit at a time.";
-  return "🛑 One module change per boot. Reboot, confirm clean boot, then make the next change. Stacking changes is how a phone bootloops with no known culprit. (Disable / Cancel staged / Undo remove are always allowed.)";}
- void recordMutation(String desc){appendLog("BRICK-WATCH","pending change staged: "+desc+" (one-per-boot lock on)");p.edit().putString("last_mutation_boot",bootId()).putString("pending_change",desc).putString("pending_change_boot",bootId()).apply();}
- void clearMutation(){appendLog("BOOT","clean boot confirmed / mutation lock cleared");p.edit().remove("boot_watchdog").remove("last_mutation_boot").remove("last_install_boot").remove("pending_change").remove("pending_change_boot").apply();}
- void logEvent(String e){appendLog("EVENT",e);if(p.getInt("log_level",1)==0)return;String old=p.getString("timeline","");String ts=new java.text.SimpleDateFormat("MMM d HH:mm",java.util.Locale.US).format(new java.util.Date());String nw=ts+"  "+e+(old.isEmpty()?"":"\n"+old);String[] ls=nw.split("\n");if(ls.length>8)nw=String.join("\n",java.util.Arrays.copyOf(ls,8));p.edit().putString("timeline",nw).apply();}
+ int mutState(){return mutationState(bootId(),p.getString("last_mutation_boot",""),p.getString("pending_change",""),p.getString("pending_change_boot",""),p.getString("safe_change_boot",""));}
+ boolean mutationBlocked(){return mutState()!=0;}
+ String mutationBlockWhy(){String pend=p.getString("pending_change","");int st=mutState();
+  if(st==2)return "\uD83D\uDED1 Confirm clean boot first: \""+pend+"\" was applied by this reboot. If the phone is fine, tap Confirm clean boot in Modules. No new module change until then \u2014 one culprit at a time.";
+  if(st==3)return "\uD83D\uDED1 Boot state unreadable while a change is recorded \u2014 SleekGisk fails closed. Reboot once; Disable / Rescue still work.";
+  if(bootId().equals(p.getString("safe_change_boot",""))&&pend.isEmpty())return "\uD83D\uDED1 A safe-direction change (disable/cancel) already happened this boot. Reboot and confirm clean boot before enabling/installing/removing \u2014 changes never stack, even safe + risky.";
+  return "\uD83D\uDED1 One module change per boot. Reboot, confirm clean boot, then make the next change. Stacking changes is how a phone bootloops with no known culprit. (Disable / Cancel staged / Undo remove are always allowed.)";}
+ void recordMutation(String desc){recordMutation(desc,null);}
+ void recordMutation(String desc,String moduleId){appendLog("BRICK-WATCH","pending change staged: "+desc+" (one-per-boot lock on)");
+  SharedPreferences.Editor e=p.edit().putString("last_mutation_boot",bootId()).putString("pending_change",desc).putString("pending_change_boot",bootId());
+  if(moduleId!=null&&validModuleId(moduleId))e.putString("last_change_module",moduleId);e.apply();}
+ void recordSafeChange(String desc){appendLog("BRICK-WATCH","safe-direction change: "+desc);
+  p.edit().putString("safe_change_boot",bootId()).apply();}
+ void clearMutation(){summaryCache=null;appendLog("BOOT","clean boot confirmed / mutation lock cleared");p.edit().remove("boot_watchdog").remove("last_mutation_boot").remove("last_install_boot").remove("pending_change").remove("pending_change_boot").remove("safe_change_boot").remove("last_change_module").apply();}
+ void guardCheckThen(String excludeId,Runnable proceed){
+  if(mutationBlocked()){new AlertDialog.Builder(this).setTitle("\uD83D\uDED1 Brick guard").setMessage(mutationBlockWhy()).setPositiveButton("OK",null).show();return;}
+  run("for d in /data/adb/modules_update/*/; do [ -d \"$d\" ] && echo staged:$(basename \"$d\"); done; for d in /data/adb/modules/*/; do [ -f \"$d/remove\" ] && echo remove:$(basename \"$d\"); done; echo __SLEEK_PROBE_OK__",
+   o->{if(!o.contains("__SLEEK_PROBE_OK__")){new AlertDialog.Builder(this).setTitle("\uD83D\uDED1 Brick guard").setMessage("Could not verify staged module changes (root probe failed). Failing closed \u2014 nothing was changed. Grant root and retry.").setPositiveButton("OK",null).show();return;}
+    java.util.List<String>bad=stagedConflicts(o,excludeId);
+    if(!bad.isEmpty()){new AlertDialog.Builder(this).setTitle("\uD83D\uDED1 Brick guard").setMessage("Another module change is already waiting for reboot: "+String.join(", ",bad)+"\n\nReboot and confirm clean boot first, or cancel/undo it in Modules. Changes never stack. Nothing was changed.").setPositiveButton("OK",null).show();return;}
+    proceed.run();});}
+ void doConfirmCleanBoot(String pend,Runnable after){
+  run(SNAPSHOT,x->{if(!x.contains("__SLEEK_SNAPSHOT__")){toast("Snapshot failed \u2014 lock kept. Check root/storage, then confirm again.");return;}
+   clearMutation();logEvent("Confirmed clean boot: "+pend);toast("Trusted state saved \u2713");if(after!=null)after.run();});}
+ void disableSuspect(String id,Runnable after){
+  confirmForce("Disable "+id+"?","Snapshot first, then disable flag. Safe direction, never locked. Reboot after; re-enable later as the single change for a boot.",
+   ()->run(SNAPSHOT+"; touch '/data/adb/modules/"+id+"/disable'; [ -f '/data/adb/modules/"+id+"/disable' ] && echo __FLAG_ON__",
+    x->{boolean ok=x.contains("__FLAG_ON__");if(ok){recordSafeChange("Disabled suspect "+id);p.edit().putString("disabled_boot_"+id,bootId()).apply();}
+     logEvent("Disabled suspect "+id);toast(ok?id+" disabled \u2014 reboot":"Disable flag did not stick");if(after!=null)after.run();}));}
+ void logEvent(String e){summaryCache=null;appendLog("EVENT",e);if(p.getInt("log_level",1)==0)return;String old=p.getString("timeline","");String ts=new java.text.SimpleDateFormat("MMM d HH:mm",java.util.Locale.US).format(new java.util.Date());String nw=ts+"  "+e+(old.isEmpty()?"":"\n"+old);String[] ls=nw.split("\n");if(ls.length>8)nw=String.join("\n",java.util.Arrays.copyOf(ls,8));p.edit().putString("timeline",nw).apply();}
  LinearLayout toggleRow(String label,String key,boolean def){LinearLayout r=new LinearLayout(this);r.setGravity(Gravity.CENTER_VERTICAL);r.addView(tv(label,14,TXT,false),new LinearLayout.LayoutParams(0,-2,1));Switch sw=new Switch(this);styleSwitch(sw);sw.setContentDescription(label);sw.setChecked(p.getBoolean(key,def));sw.setOnCheckedChangeListener((v,chk)->p.edit().putBoolean(key,chk).apply());r.addView(sw);return r;}
  // Risk heuristic, explained in UI: scripts/webroot = more surface, pending remove = highest attention
  LinearLayout riskMeter(boolean dis,boolean pend,boolean action,boolean webui){int score=pend?3:(action&&webui)?3:(action||webui)?2:1;String lab=score==3?"▲ Risk: High":score==2?"▲ Risk: Medium":"● Risk: Low";int col=score==3?DANGER:score==2?EMBER:TEAL;LinearLayout r=new LinearLayout(this);r.setGravity(Gravity.CENTER_VERTICAL);r.setPadding(0,dp(6),0,dp(2));r.addView(tv(lab+"  ",12,col,true));for(int i=0;i<3;i++){View seg=new View(this);GradientDrawable gd=new GradientDrawable();gd.setColor(i<score?col:0xFF2A2138);gd.setCornerRadius(dp(4));seg.setBackground(gd);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(36),dp(8));lp.setMargins(dp(2),0,dp(2),0);r.addView(seg,lp);}r.setContentDescription(lab);return r;}
@@ -356,13 +596,15 @@ public class MainActivity extends Activity{
  void searchScreen(){LinearLayout c=card();c.addView(tv("Search",22,TXT,true));c.addView(tv("Jump straight to the exact screen — no submenu hunting.",13,MUT,false));
   EditText q=new EditText(this);q.setHint("Search presets, modules, root, backup…");q.setTextColor(TXT);q.setTypeface(font());styleInput(q);c.addView(q);content.addView(c);
   LinearLayout list=new LinearLayout(this);list.setOrientation(1);content.addView(list);
-  String[][] idx={{"Dev made presets","Kyubi Shrine · Mischief Fox · Modern Minimal","Presets","preset theme kitsune kyubi mischief minimal foxfire"},
+  String[][] idx={{"Dev made presets","Ops Timeline · Reactor · Bento Vault + legacy","Presets","preset theme ops timeline reactor bento vault kitsune kyubi mischief minimal customize background animation"},
    {"Simple themes","Recolor only","Presets","theme color recolor monet phantom ember sakura"},
    {"Modules","Install / enable / disable","Modules","module install zip disable enable remove"},
    {"Superuser","Allowed / denied apps, roast","Superuser","root su grant deny policy roast"},
    {"Terminal","Root shell","Terminal","shell command root terminal"},
    {"Module repos","Catalog + compatibility","Repos","repo catalog download module"},
    {"Backup & Restore","Migration from Magisk, export settings","Backup","backup restore migration export import"},
+   {"Migrate Magisk → SleekGisk","One-click wizard: checks, backup, move, test, uninstall, countdown reboot","Backup","migrate migration magisk wizard uninstall countdown reboot move"},
+   {"Conflicts & suggestions","Home conflicts window, brick guard, recovery","Home","conflict suggestion brick guard rescue recovery bootloop"},
    {"Device & root combos","Magisk / KernelSU / APatch compat","Device","device kernel gki kernelsu apatch magisk"},
    {"About SleekGisk","Version + parity, honest","About","about version parity"},
    {"Logs & crash reports","Crashes, errors, boot watchdog","Logs","log crash error brick boot watchdog debug"},
@@ -375,12 +617,13 @@ public class MainActivity extends Activity{
   render.run();q.requestFocus();}
  void presetsScreen(){LinearLayout ap=settingCard("Dev made presets","Full hand-made layouts — hero, cards, rows and mood all change.");
   for(int i=0;i<PRESETS.length;i++){final int idx=i;
-   int[][] pc={{0xFFA78BFA,0xFF7C6CF0},{0xFFFF4FD8,0xFF7C3AED},{0xFFFF5C8A,0xFF00E5CC}};
+   int[][] pc=presetSwatches();
    ap.addView(previewRow(PRESETS[i]+" — "+PRESET_SUB[i],preset()==i,pc[i],()->{p.edit().putInt("dev_preset",idx).apply();applyTheme();build();show("Presets");}));}
   LinearLayout st=settingCard("Simple themes","Recolor only — layout stays on your dev made preset.");
   for(int i=0;i<THEMES.length;i++){final int idx=i;
    int[] cols=i==MONET_THEME&&monetCols!=null?monetCols:new int[]{Color.parseColor(THEMES[i][3]),Color.parseColor(THEMES[i][4])};
    st.addView(previewRow(THEMES[i][0],p.getInt("theme",0)==i,cols,()->{p.edit().putInt("theme",idx).apply();applyTheme();build();show("Presets");}));}
+  bgAnimCard("Presets");
   Button all=btn("All settings",false);all.setOnClickListener(v->show("Settings"));content.addView(all);}
  void backupScreen(){content.addView(migrationCard());
   LinearLayout bk=settingCard("Settings backup","Export/import SleekGisk settings as JSON.");
@@ -389,7 +632,7 @@ public class MainActivity extends Activity{
  void aboutScreen(){LinearLayout c=card();c.addView(tv("About SleekGisk",22,TXT,true));
   c.addView(tv("v"+versionName()+"  •  "+PRESETS[preset()]+"\nMagisk companion + migration handoff. By Cali.",14,MUT,false));
   Button dev=btn("Device & root combos",false);dev.setOnClickListener(v->show("Device"));c.addView(dev);content.addView(c);content.addView(parityCard());}
- void home(){if(preset()==1){homeKyubi();return;}if(preset()==2){homeMischief();return;}
+ void home(){if(preset()==P_OPS){homeOps();return;}if(preset()==P_REACTOR){homeReactor();return;}if(preset()==P_BENTO){homeBento();return;}if(preset()==P_KYUBI){homeKyubi();return;}if(preset()==P_MISCHIEF){homeMischief();return;}
   // Concept3 hero: line fox + kanji, ROOT STATUS, moon phase, torii, hairline settings list
   ImageView hero=assetImg("kitsune-hero.png");hero.setContentDescription("Kitsune line fox");LinearLayout.LayoutParams hl=new LinearLayout.LayoutParams(-1,dp(265));hl.setMargins(dp(8),dp(2),dp(8),0);hero.setLayoutParams(hl);content.addView(hero);
   LinearLayout stRow=new LinearLayout(this);stRow.setPadding(dp(20),dp(16),dp(20),0);stRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -407,6 +650,7 @@ public class MainActivity extends Activity{
   TextView mi=tv("Illumination "+Math.round((1-Math.cos(2*Math.PI*mf))/2*100)+"%",10,MUT,false);mi.setGravity(Gravity.CENTER);moonCol.addView(mi);
   stRow.addView(moonCol);content.addView(stRow);
   content.addView(toriiDivider());
+  content.addView(conflictsCard());
   LinearLayout setHead=new LinearLayout(this);setHead.setPadding(dp(20),dp(8),dp(20),dp(2));setHead.addView(tv("Settings",16,TXT,false),new LinearLayout.LayoutParams(0,-2,1));
   TextView all=tv("All",12,ACC,false);all.setClickable(true);all.setOnClickListener(v->show("Settings"));setHead.addView(all);content.addView(setHead);
   content.addView(listRow("⛨","Root Access","Manage permissions",null,"auto_su",true));
@@ -415,7 +659,8 @@ public class MainActivity extends Activity{
   content.addView(listRow("◐","Foxfire Theme","Dev made presets + Simple themes","Presets",null,true));
   content.addView(listRow("◉","Logs & crash reports","Crashes · errors · boot watchdog","Logs",null,true));
   content.addView(listRow("☁","Backup & Restore","Migration + settings","Backup",null,true));
-  content.addView(listRow("ⓘ","About SleekGisk","v"+versionName()+" · Concept 03","About",null,true));
+  content.addView(listRow("ⓘ","About SleekGisk","v"+versionName()+" · "+PRESETS[preset()],"About",null,true));
+  applySummary();loadSummary();
  }
 
  LinearLayout statCell(String label,String val,String dest){LinearLayout c=new LinearLayout(this);c.setOrientation(1);c.setPadding(dp(14),dp(10),dp(14),dp(10));c.setBackground(cardBg(18));c.addView(tv(label,11,MUT,false));c.addView(tv(val,17,TXT,true));if(dest!=null){c.setClickable(true);c.setOnClickListener(v->show(dest));}return c;}
@@ -433,6 +678,7 @@ public class MainActivity extends Activity{
   LinearLayout a=statCell("▤ Modules","Open","Modules");stats.addView(a,new LinearLayout.LayoutParams(0,-2,1));
   LinearLayout b=statCell("◎ Superuser","Open","Superuser");LinearLayout.LayoutParams bl=new LinearLayout.LayoutParams(0,-2,1);bl.setMargins(dp(8),0,dp(8),0);stats.addView(b,bl);
   stats.addView(statCell("◷ Terminal","Shell","Terminal"),new LinearLayout.LayoutParams(0,-2,1));content.addView(stats);
+  content.addView(conflictsCard());
   LinearLayout mh=new LinearLayout(this);mh.setPadding(dp(20),dp(16),dp(20),dp(2));mh.addView(tv("Modules",17,TXT,true),new LinearLayout.LayoutParams(0,-2,1));
   TextView see=tv("See all",12,PINK,false);see.setClickable(true);see.setOnClickListener(v->show("Modules"));mh.addView(see);content.addView(mh);
   content.addView(listRow("▤","Modules","Install / enable / disable","Modules",null,true));
@@ -440,6 +686,7 @@ public class MainActivity extends Activity{
   content.addView(listRow("◐","Dev made presets","Kyubi Shrine · tap to change","Presets",null,true));
   content.addView(listRow("☁","Backup & Restore","Migration + settings","Backup",null,true));
   content.addView(listRow("ⓘ","About SleekGisk","v"+versionName()+" · Kyubi Shrine","About",null,true));
+  applySummary();loadSummary();
  }
  void homeMischief(){
   LinearLayout head=new LinearLayout(this);head.setOrientation(1);head.setPadding(dp(20),dp(18),dp(20),dp(4));
@@ -459,6 +706,7 @@ public class MainActivity extends Activity{
    col.setClickable(true);col.setOnClickListener(v->{p.edit().putInt("fox_mood",idx).apply();show("Home");});
    row.addView(col,new LinearLayout.LayoutParams(0,-2,1));}
   mood.addView(row);content.addView(mood);
+  content.addView(conflictsCard());
   LinearLayout th=new LinearLayout(this);th.setPadding(dp(20),dp(14),dp(20),dp(2));th.addView(tv("Foxfire Toggles",17,TXT,true),new LinearLayout.LayoutParams(0,-2,1));th.addView(chip("ON",TEAL));content.addView(th);
   content.addView(listRow("🔥","Pink Foxfire","Soft & warm · auto-su",null,"auto_su",true));
   content.addView(listRow("🔥","Teal Foxfire","Cool & chill · roast repeat su",null,"su_roast",true));
@@ -477,16 +725,19 @@ public class MainActivity extends Activity{
   content.addView(listRow("▤","Modules","Install / enable / disable","Modules",null,true));
   LinearLayout roast=card();roast.addView(tv("🦊  Roast: Nice try. Already-allowed apps asking again get roasted.",13,TXT,false));
   Button pv=btn("Preview a roast",false);pv.setOnClickListener(v->toast(roastLine("System UI",2,(int)(System.currentTimeMillis()%97))));roast.addView(pv);content.addView(roast);
+  applySummary();loadSummary();
  }
  void modules(){LinearLayout top=card();top.addView(tv("Modules",20,TXT,true));top.addView(tv("/data/adb/modules — changes apply after reboot.",13,MUT,false));top.addView(stepper(new String[]{"Pick ZIP","Verify","Install","Reboot"},0));top.addView(tv("Risk meter: Low = plain module · Medium = action.sh or WebUI · High = both, or pending removal.",12,MUT,false));top.addView(tv("🛡 Brick guard (always on): ZIP + scripts scanned · snapshot before every change · ONE mutation per boot · installs land DISABLED (quarantine) · remove only after a proven disabled boot · undo/cancel always allowed.",12,SUCCESS,false));
   String pend=p.getString("pending_change","");
-  if(!pend.isEmpty()&&!bootId().equals(p.getString("pending_change_boot",""))){LinearLayout pc=card();pc.addView(tv("Did this boot come up clean?",17,TXT,true));pc.addView(tv("Last change applied by this reboot: "+pend+"\nIf everything works, confirm — that becomes the trusted state and unlocks the next single change. If something is broken, Disable that module / Restore snapshot below instead.",13,MUT,false));Button cf=gateP(btn("✓ Confirm clean boot",true));cf.setOnClickListener(v->run(SNAPSHOT,x->{clearMutation();logEvent("Confirmed clean boot: "+pend);toast("Trusted state saved ✓");show("Modules");}));pc.addView(cf);content.addView(pc);}
+  if(!pend.isEmpty()&&!bootId().equals(p.getString("pending_change_boot",""))){LinearLayout pc=card();pc.addView(tv("Did this boot come up clean?",17,TXT,true));pc.addView(tv("Last change applied by this reboot: "+pend+"\nIf everything works, confirm — that becomes the trusted state and unlocks the next single change. If something is broken, Disable that module / Restore snapshot below instead.",13,MUT,false));Button cf=gateP(btn("✓ Confirm clean boot",true));cf.setOnClickListener(v->doConfirmCleanBoot(pend,()->show("Modules")));pc.addView(cf);
+  String suspect=p.getString("last_change_module","");if(validModuleId(suspect)){Button ds=gateD(btn("Something's broken \u2014 disable "+suspect,false),true);ds.setOnClickListener(v->disableSuspect(suspect,()->show("Modules")));pc.addView(ds);}
+  pc.addView(tv("Bootloop recovery: Magisk auto-enters safe mode after 2 failed boots (all modules + Zygisk off), or hold Volume Down before the boot animation. SleekGisk cannot run if Android never boots \u2014 that part is Magisk's, and no manager can make arbitrary root code safe. Isolation + recovery is the guarantee, never magic.",12,MUT,false));content.addView(pc);}
   else if(mutationBlocked())top.addView(tv(mutationBlockWhy(),13,WARNING,false));
-  Button inst=gateP(btn("Install module ZIP",true));inst.setOnClickListener(v->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("*/*");i.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"application/zip","application/octet-stream"});i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,42);});top.addView(inst);
+  Button inst=gateP(btn("Install module ZIP",true));inst.setOnClickListener(v->pickModuleZip());top.addView(inst);
   Button ref=btn("Refresh",false);ref.setOnClickListener(v->show("Modules"));top.addView(ref);content.addView(top);
   LinearLayout rescue=card();rescue.addView(tv("🛟 Rescue — if a module breaks boot",17,TXT,true));
   rescue.addView(tv("Magisk safe mode: hold Volume Down a few seconds before the boot animation, release when it appears. All modules + Zygisk turn OFF, phone boots clean. Magisk also auto-enters safe mode after 2 failed boots. Then disable the last module here and reboot. Never factory reset for a module — a module cannot brick hardware, and safe mode / disable flag always recovers it if Magisk itself starts.",13,MUT,false));
-  Button disAll=gateD(btn("Disable ALL modules",false),true);disAll.setOnClickListener(v->confirmForce("Disable ALL modules?","Snapshot first, then every module gets a disable flag. Reboot after. Restore snapshot undoes this.",()->run(SNAPSHOT+"; for d in /data/adb/modules/*/; do touch \"$d/disable\"; done; echo __SLEEK_DISABLED_ALL__",x->{logEvent("Disabled ALL modules (rescue)");toast(x.contains("__SLEEK_DISABLED_ALL__")?"All modules disabled — reboot":"Failed: "+x);show("Modules");})));rescue.addView(disAll);
+  Button disAll=gateD(btn("Disable ALL modules",false),true);disAll.setOnClickListener(v->confirmForce("Disable ALL modules?","Snapshot first, then every module gets a disable flag. Reboot after. Restore snapshot undoes this.",()->run(SNAPSHOT+"; n=0; for d in /data/adb/modules/*/; do [ -d \"$d\" ] && touch \"$d/disable\" && n=$((n+1)); done; echo __SLEEK_DISABLED_ALL__$n",x->{recordSafeChange("Disabled ALL modules (rescue)");logEvent("Disabled ALL modules (rescue)");toast(x.contains("__SLEEK_DISABLED_ALL__")?"All modules disabled — reboot":"Failed: "+x);show("Modules");})));rescue.addView(disAll);
   Button restore=gate(btn("Restore last snapshot",false),true);restore.setOnClickListener(v->confirmForce("Restore module snapshot?","Puts enable/disable/remove flags back exactly as the last snapshot. Reboot after.",()->run(RESTORE_SNAPSHOT,x->{boolean ok=x.contains("__SLEEK_RESTORED__");if(ok)recordMutation("Restore snapshot (unknown modules quarantined, staged cancelled)");toast(ok?"Snapshot restored — reboot. Unknown modules quarantined disabled.":"No snapshot found");show("Modules");})));rescue.addView(restore);
   Button safeReboot=gate(btn("Reboot to Safe Mode",false),true);safeReboot.setOnClickListener(v->confirmForce("Reboot to Safe Mode?","All modules + Zygisk off next boot. Re-enable one at a time after.",()->run("setprop persist.sys.safemode 1; reboot",x->{})));rescue.addView(safeReboot);
   Button reboot=gate(btn("Reboot now (apply changes)",true),true,1);reboot.setOnClickListener(v->confirmForce("Reboot now?","Applies pending module installs/removes/flags.",()->run("reboot",x->{})));rescue.addView(reboot);
@@ -509,17 +760,16 @@ public class MainActivity extends Activity{
     TextView descTv=tv(m.getOrDefault("description",""),14,MUT,false);if(dis)descTv.setAlpha(0.55f);c.addView(descTv);if(p.getBoolean("show_risk",true))c.addView(riskMeter(dis,pendRemove,"yes".equals(m.get("action"))||block.contains("action=yes"),"yes".equals(m.get("webui"))||block.contains("webui=yes")));
     LinearLayout row=new LinearLayout(this);boolean idOk=validModuleId(id);
     if(!staged){Button tog=gate(btn(dis?"Enable":"Disable",dis),idOk,dis?1:2);tog.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));tog.setOnClickListener(v->{
-     if(dis&&mutationBlocked()){new AlertDialog.Builder(this).setTitle("🛑 Brick guard").setMessage(mutationBlockWhy()).setPositiveButton("OK",null).show();return;}
-     confirmForce((dis?"Enable ":"Disable ")+id+"?",dis?"Snapshot first. This is THE one module change for this boot: enable, reboot, confirm clean boot before any other install/enable/remove.":"Snapshot first. Disabling is the safe direction and is never locked. Takes effect after reboot.",()->run(SNAPSHOT+"; "+(dis?"rm -f '/data/adb/modules/"+id+"/disable'":"touch '/data/adb/modules/"+id+"/disable'")+"; ls '/data/adb/modules/"+id+"/disable' 2>/dev/null && echo __FLAG_ON__ || echo __FLAG_OFF__",x->{boolean ok=dis?x.contains("__FLAG_OFF__"):x.contains("__FLAG_ON__");if(ok&&dis)recordMutation("Enabled "+id);if(ok&&!dis)p.edit().putString("disabled_boot_"+id,bootId()).apply();logEvent((dis?"Enabled ":"Disabled ")+id+" (after reboot)");toast(ok?"Done — reboot to apply":"Flag did not stick: "+x);show("Modules");}));});row.addView(tog);}
-    if(pendRemove){Button undo=gate(btn("Undo remove",true),idOk,1);undo.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));undo.setOnClickListener(v->run("rm -f '/data/adb/modules/"+id+"/remove'; echo __UNDONE__",x->{clearMutation();logEvent("Undid removal of "+id);toast("Removal undone ✓");show("Modules");}));row.addView(undo);}
+     Runnable goToggle=()->confirmForce((dis?"Enable ":"Disable ")+id+"?",dis?"Snapshot first. This is THE one module change for this boot: enable, reboot, confirm clean boot before any other install/enable/remove.":"Snapshot first. Disabling is the safe direction and is never locked, but it still counts as this boot's change for anything risky after it. Takes effect after reboot.",()->run(SNAPSHOT+"; "+(dis?"rm -f '/data/adb/modules/"+id+"/disable'":"touch '/data/adb/modules/"+id+"/disable'")+"; ls '/data/adb/modules/"+id+"/disable' 2>/dev/null && echo __FLAG_ON__ || echo __FLAG_OFF__",x->{boolean ok=dis?x.contains("__FLAG_OFF__"):x.contains("__FLAG_ON__");if(ok&&dis)recordMutation("Enabled "+id,id);if(ok&&!dis){recordSafeChange("Disabled "+id);p.edit().putString("disabled_boot_"+id,bootId()).apply();}logEvent((dis?"Enabled ":"Disabled ")+id+" (after reboot)");toast(ok?"Done \u2014 reboot to apply":"Flag did not stick: "+x);show("Modules");}));
+     if(dis)guardCheckThen(null,goToggle);else goToggle.run();});row.addView(tog);}
+    if(pendRemove){Button undo=gate(btn("Undo remove",true),idOk,1);undo.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));undo.setOnClickListener(v->run("rm -f '/data/adb/modules/"+id+"/remove'; [ -f '/data/adb/modules/"+id+"/remove' ] || echo __UNDONE__",x->{boolean ok=x.contains("__UNDONE__");if(ok){if(p.getString("pending_change","").contains(id))clearMutation();recordSafeChange("Undid removal of "+id);}logEvent("Undid removal of "+id);toast(ok?"Removal undone ✓":"Undo did not stick");show("Modules");}));row.addView(undo);}
     else if(!staged){Button rem=gateD(btn("Remove",false),idOk);rem.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));rem.setOnClickListener(v->{
      if(!dis){new AlertDialog.Builder(this).setTitle("Disable first, prove a clean boot").setMessage(id+" is still enabled. SleekGisk never removes a live module: Disable it, reboot, confirm the phone is fine without it, THEN Remove. That way removal can never be the change that breaks boot.").setPositiveButton("OK",null).show();return;}
      if(bootId().equals(p.getString("disabled_boot_"+id,""))){new AlertDialog.Builder(this).setTitle("Reboot first").setMessage("You disabled "+id+" this boot, so it is still loaded right now. Reboot and confirm clean boot, then Remove.").setPositiveButton("OK",null).show();return;}
-     if(mutationBlocked()){new AlertDialog.Builder(this).setTitle("🛑 Brick guard").setMessage(mutationBlockWhy()).setPositiveButton("OK",null).show();return;}
-     run("cat '/data/adb/modules/"+id+"/uninstall.sh' 2>/dev/null; echo __SLEEK_UNINSTALL_EOF__",script->{java.util.List<String>danger=scriptDanger(script);
+     guardCheckThen(null,()->run("cat '/data/adb/modules/"+id+"/uninstall.sh' 2>/dev/null; echo __SLEEK_UNINSTALL_EOF__",script->{java.util.List<String>danger=scriptDanger(script);
       if(!danger.isEmpty()){new AlertDialog.Builder(this).setTitle("🛑 Brick guard stopped this").setMessage("uninstall.sh for "+id+" would: "+String.join(", ",danger)+".\n\nRemove is blocked. Keep it disabled instead — disabled is fully off and safe.").setPositiveButton("OK",null).show();return;}
-      confirmForce("Remove "+id+"?","Already disabled and proven off for a full boot. Snapshot first, then Magisk remove flag; uninstall.sh (scanned clean) runs next boot. Undoable here until you reboot.",()->run(SNAPSHOT+"; touch '/data/adb/modules/"+id+"/remove'; [ -f '/data/adb/modules/"+id+"/remove' ] && echo __MARKED__",x->{boolean ok=x.contains("__MARKED__");if(ok)recordMutation("Removed "+id);logEvent("Marked "+id+" for removal on reboot");toast(ok?"Marked — Undo remove works until reboot":"Remove flag did not stick");show("Modules");}));});});row.addView(rem);}
-    if(pendUpdate){Button cancelUp=gateD(btn(staged?"Cancel install":"Cancel update",false),idOk);cancelUp.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));cancelUp.setOnClickListener(v->confirm("Cancel staged "+(staged?"install":"update")+" of "+id+"?","Deletes /data/adb/modules_update/"+id+" before reboot. Installed version untouched.",()->run("rm -rf '/data/adb/modules_update/"+id+"'; [ -d '/data/adb/modules_update/"+id+"' ] || echo __CANCELLED__",x->{boolean ok=x.contains("__CANCELLED__");if(ok)clearMutation();logEvent("Cancelled staged update "+id);toast(ok?"Staged change cancelled ✓":"Cancel failed — still staged");show("Modules");})));row.addView(cancelUp);}if("yes".equals(m.get("action"))||block.contains("action=yes")){Button act=gate(btn("▶ Action",false),idOk);act.setOnClickListener(v->run("cat '/data/adb/modules/"+id+"/action.sh' 2>/dev/null; echo __SLEEK_ACTION_EOF__",script->{java.util.List<String>danger=scriptDanger(script);if(!danger.isEmpty()){new AlertDialog.Builder(this).setTitle("🛑 Brick guard stopped this").setMessage("action.sh for "+id+" would: "+String.join(", ",danger)+". Not running it.").setPositiveButton("OK",null).show();return;}confirmForce("Run action.sh for "+id+"?","Scanned clean. Runs module action script as root, output shown.",()->run("sh '/data/adb/modules/"+id+"/action.sh'",x->toast(x.length()>400?x.substring(0,400):x)));}));row.addView(act);}
+      confirmForce("Remove "+id+"?","Already disabled and proven off for a full boot. Snapshot first, then Magisk remove flag; uninstall.sh (scanned clean) runs next boot. Undoable here until you reboot.",()->run(SNAPSHOT+"; touch '/data/adb/modules/"+id+"/remove'; [ -f '/data/adb/modules/"+id+"/remove' ] && echo __MARKED__",x->{boolean ok=x.contains("__MARKED__");if(ok)recordMutation("Removed "+id,id);logEvent("Marked "+id+" for removal on reboot");toast(ok?"Marked — Undo remove works until reboot":"Remove flag did not stick");show("Modules");}));}));});row.addView(rem);}
+    if(pendUpdate){Button cancelUp=gateD(btn(staged?"Cancel install":"Cancel update",false),idOk);cancelUp.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));cancelUp.setOnClickListener(v->confirm("Cancel staged "+(staged?"install":"update")+" of "+id+"?","Deletes /data/adb/modules_update/"+id+" before reboot. Installed version untouched.",()->run("rm -rf '/data/adb/modules_update/"+id+"'; [ -d '/data/adb/modules_update/"+id+"' ] || echo __CANCELLED__",x->{boolean ok=x.contains("__CANCELLED__");if(ok){if(p.getString("pending_change","").contains(id))clearMutation();recordSafeChange("Cancelled staged "+id);}logEvent("Cancelled staged update "+id);toast(ok?"Staged change cancelled ✓":"Cancel failed — still staged");show("Modules");})));row.addView(cancelUp);}if("yes".equals(m.get("action"))||block.contains("action=yes")){Button act=gate(btn("▶ Action",false),idOk);act.setOnClickListener(v->run("cat '/data/adb/modules/"+id+"/action.sh' 2>/dev/null; echo __SLEEK_ACTION_EOF__",script->{java.util.List<String>danger=scriptDanger(script);if(!danger.isEmpty()){new AlertDialog.Builder(this).setTitle("🛑 Brick guard stopped this").setMessage("action.sh for "+id+" would: "+String.join(", ",danger)+". Not running it.").setPositiveButton("OK",null).show();return;}confirmForce("Run action.sh for "+id+"?","Scanned clean. Runs module action script as root, output shown.",()->run("sh '/data/adb/modules/"+id+"/action.sh'",x->toast(x.length()>400?x.substring(0,400):x)));}));row.addView(act);}
     if("yes".equals(m.get("webui"))||block.contains("webui=yes"))c.addView(tv("WebUI available in KernelSU/APatch/MMRL managers (webroot/)",12,MUT,false));
     if(!idOk)c.addView(tv("Unusual module id - actions disabled for safety.",13,PINK,false));c.addView(row);content.addView(c);}});}
 
@@ -542,24 +792,153 @@ public class MainActivity extends Activity{
   boolean go=root&&daemon&&img&&lvl>=50;
   b.append(go?(bak?"\nAll checks pass. Go to Step 3.\n":"\nChecks pass. Go to Step 2.\n"):"\nFix every ✗ / ⚠ above before Step 3.\n");
   b.append("\nDetails:\n").append(o);return b.toString();}
- LinearLayout migrationCard(){LinearLayout c=card();c.addView(tv("Move from Magisk to SleekGisk",19,TXT,true));
-  c.addView(tv("Your modules, settings and root grants stay on the phone — only the app changes. Do the 4 steps in order, in one sitting.\n\n⚠ Never tap \"Uninstall\" or \"Restore Images\" inside Magisk. Never reboot in the middle.\nNo move is 100% guaranteed — these steps check everything first and keep a way back.",13,MUT,false));
-  TextView out=tv("Results show here.",13,TXT,false);
-  c.addView(tv("Step 1 — Check everything is ready",15,TXT,true));
-  Button pre=gateP(btn("1 · Run checks",true));pre.setOnClickListener(v->run(PREFLIGHT,o->out.setText(migVerdict(o))));c.addView(pre);
-  c.addView(tv("Step 2 — Save a backup",15,TXT,true));
-  c.addView(tv("Copies your module list, settings and root grants to Download/sleekgisk-backup. Nothing is changed or deleted.",13,MUT,false));
-  Button bak=gate(btn("2 · Save backup",false));bak.setOnClickListener(v->confirm("Save backup?","Copies your module list, settings and root grants to Download/sleekgisk-backup. Nothing is changed or deleted.",()->run(BACKUP,o->out.setText(o.contains("BACKUP_DONE")?"✓ Backup saved. Go to Step 3.\n\n"+o:"⚠ Backup may be incomplete. Do not swap yet — check this output:\n"+o))));c.addView(bak);
-  c.addView(tv("Step 3 — Swap the app",15,TXT,true));
-  c.addView(tv("Only start when Step 1 is all ✓ and Step 2 is saved.\n1. Keep the official Magisk APK on the phone, just in case.\n2. Open Android Settings → Apps → Magisk → Uninstall. (Only the app — this does not remove root or modules.)\n3. Install the SleekGisk APK right away. Do not reboot first.\n4. Open SleekGisk and check root works.\n\n⚠ If anything looks wrong, stop and reinstall the official Magisk app. Your modules and grants are untouched.",13,MUT,false));
-  c.addView(tv("Step 4 — Check nothing was lost",15,TXT,true));
-  Button ver=gate(btn("4 · Check my stuff carried over",false));ver.setOnClickListener(v->run(VERIFY,o->out.setText("Numbers should match (root grants may be 1 higher — that's SleekGisk itself). If a number dropped, reinstall the official Magisk app and compare again.\n\n"+o)));c.addView(ver);
-  c.addView(tv("Going back (rollback)\n• App problem only: reinstall the official Magisk app. Done — modules and grants never moved.\n• Phone won't boot: flash your rollback boot/init_boot image from Download.\n\nWhat does not carry over: the old Magisk app's own screen settings. Anything the checks can't read shows up as a number mismatch in Step 4 — nothing is hidden.",13,MUT,false));
-  c.addView(out);
+ // ===== One-click Magisk migration wizard (v0.11) =====
+ // Honest scope: the Magisk daemon + boot/init_boot patch STAY. Modules stay
+ // in /data/adb/modules where the daemon reads them. What moves is
+ // MANAGEMENT to SleekGisk. Uninstall step removes only the Magisk APP,
+ // only after checks+backup+move+test pass. Reboot only via a user-started
+ // visible countdown with Cancel. Abort/rollback at every step.
+ TextView migCountTv;android.os.Handler migHandler=new android.os.Handler(android.os.Looper.getMainLooper());
+ int migCountdown=-1;Runnable migTick;
+ void cancelCountdown(String why){if(migCountdown>=0){appendLog("EVENT","migration reboot countdown cancelled: "+why);}
+  migCountdown=-1;if(migTick!=null)migHandler.removeCallbacks(migTick);migTick=null;
+  if(migCountTv!=null)migCountTv.setText("Countdown cancelled — no reboot. Start it again when ready.");}
+ String migQueryCmd(){return "echo uid=$(id -u); echo magisk_v=$(magisk -v 2>/dev/null); "
+  +"echo zygisk=$(magisk --sqlite \"SELECT value FROM settings WHERE key='zygisk';\" 2>/dev/null); "
+  +"t=0;e=0;d=0; for m in /data/adb/modules/*/; do [ -d \"$m\" ] || continue; t=$((t+1)); if [ -f \"$m/disable\" ]; then d=$((d+1)); else e=$((e+1)); fi; done; "
+  +"echo mod_total=$t; echo mod_enabled=$e; echo mod_disabled=$d; "
+  +"s=0; for m in /data/adb/modules_update/*/; do [ -d \"$m\" ] && s=$((s+1)); done; echo mod_staged=$s; "
+  +"echo su_allowed=$(magisk --sqlite \"SELECT count(*) FROM policies WHERE policy=1;\" 2>/dev/null); "
+  +"echo settings_n=$(magisk --sqlite 'SELECT count(*) FROM settings;' 2>/dev/null); "
+  +"echo denylist_n=$(magisk --denylist ls 2>/dev/null | wc -l); "
+  +"echo sleek_allowed=$(magisk --sqlite \"SELECT policy FROM policies WHERE package_name='com.sleekmagisk.app';\" 2>/dev/null); "
+  +"echo data_free_kb=$(df -P /data 2>/dev/null | tail -1 | awk '{print $4}'); "
+  +"echo battery=$(dumpsys battery 2>/dev/null | sed -n 's/.*level: //p' | head -1); "
+  +"echo boot_img=$(ls /sdcard/Download/*boot*.img /sdcard/Download/*init_boot*.img 2>/dev/null | head -1 | xargs -r basename); "
+  +"echo module_ids=$(ls /data/adb/modules 2>/dev/null | tr '\\n' ',')";}
+ static final String MIG_BACKUP="ts=$(date +%Y%m%d-%H%M%S); dir=/sdcard/Download/sleekgisk-backup/migration-$ts; mkdir -p \"$dir/module-props\" \"$dir/module-configs\" || { echo __SLEEK_MIG_BACKUP_FAIL__; exit 0; }; "
+  +"cp /data/adb/magisk.db \"$dir/magisk.db\" 2>/dev/null; "
+  +"magisk --sqlite 'SELECT * FROM policies;' > \"$dir/policies.txt\" 2>/dev/null; "
+  +"magisk --sqlite 'SELECT * FROM settings;' > \"$dir/settings.txt\" 2>/dev/null; "
+  +"magisk --denylist ls > \"$dir/denylist.txt\" 2>/dev/null; magisk --denylist status > \"$dir/denylist-status.txt\" 2>/dev/null; "
+  +": > \"$dir/modules.txt\"; for d in /data/adb/modules/*/; do [ -d \"$d\" ] || continue; id=$(basename \"$d\"); st=enabled; [ -f \"$d/disable\" ] && st=disabled; [ -f \"$d/remove\" ] && st=remove; echo \"$id $st\" >> \"$dir/modules.txt\"; cp \"$d/module.prop\" \"$dir/module-props/$id.prop\" 2>/dev/null; mkdir -p \"$dir/module-configs/$id\"; for cf in \"$d\"*.json \"$d\"*.conf \"$d\"*.txt \"$d\"*.prop; do [ -f \"$cf\" ] && cp \"$cf\" \"$dir/module-configs/$id/\" 2>/dev/null; done; done; "
+  +"ls /data/adb/post-fs-data.d /data/adb/service.d > \"$dir/general-scripts.txt\" 2>/dev/null; "
+  +"{ echo slot=$(getprop ro.boot.slot_suffix); echo fingerprint=$(getprop ro.build.fingerprint); echo kernel=$(uname -r); echo magisk=$(magisk -v 2>/dev/null):$(magisk -V 2>/dev/null); echo zygisk=$(magisk --sqlite \"SELECT value FROM settings WHERE key='zygisk';\" 2>/dev/null); ls -l /sdcard/Download/*boot*.img /sdcard/Download/*init_boot*.img 2>/dev/null; sha256sum /sdcard/Download/*boot*.img /sdcard/Download/*init_boot*.img 2>/dev/null; } > \"$dir/boot-info.txt\"; "
+  +"echo __SLEEK_MIG_BACKUP__$dir; echo backup_files=$(find \"$dir\" -type f 2>/dev/null | wc -l); echo backup_modules=$(wc -l < \"$dir/modules.txt\")";
+ static final String MIG_MOVE="mkdir -p /data/adb/sleekgisk; { echo managed-by=SleekGisk; date; } > /data/adb/sleekgisk/managed-by.txt; "
+  +"n=0; bad=0; for d in /data/adb/modules/*/; do [ -d \"$d\" ] || continue; if [ -f \"$d/module.prop\" ]; then n=$((n+1)); else bad=$((bad+1)); fi; done; "
+  +"cp /data/adb/sleekgisk/module-states.txt /data/adb/sleekgisk/module-states.migration.txt 2>/dev/null; "
+  +"echo __SLEEK_MIG_MOVED__$n; echo mig_bad=$bad";
+ void migSetStatus(String txt){p.edit().putString("mig_status",txt).apply();}
+ void migFail(String where,String txt){appendLog("EVENT","migration stopped at "+where);
+  migSetStatus("✗ STOPPED at "+where+" — nothing further was changed.\n"+txt+"\nRollback: backup is in Download/sleekgisk-backup (if made). App-only problem = reinstall the official Magisk app. Modules/grants/images were never touched by the wizard.");
+  show("Backup");}
+ void migRunChecks(Runnable next){cancelCountdown("wizard restarted");run(migQueryCmd(),o->{Map<String,String>m=parseSummary(o);
+  java.util.List<String[]>checks=migChecks(m,pkg("com.topjohnwu.magisk"),"1".equals(m.get("sleek_allowed")),mutState());
+  StringBuilder b=new StringBuilder();for(String[] c:checks)b.append("pass".equals(c[0])?"✓ ":"warn".equals(c[0])?"⚠ ":"✗ ").append(c[1]).append(" — ").append(c[2]).append("\n");
+  if(!migCanProceed(checks)){p.edit().putBoolean("mig_checks_pass",false).apply();migFail("checks",b.toString());return;}
+  SharedPreferences.Editor e=p.edit().putBoolean("mig_checks_pass",true).putInt("mig_step",Math.max(1,p.getInt("mig_step",0)));
+  for(String k:new String[]{"magisk_v","zygisk","mod_enabled","mod_disabled","su_allowed","denylist_n","settings_n"})e.putString("mig_base_"+k,m.getOrDefault(k,""));
+  e.putString("mig_base_ids",m.getOrDefault("module_ids","")).apply();
+  migSetStatus("Checks done — no ✗. ⚠ items are eyes-open warnings, not blockers.\n"+b);
+  logEvent("Migration checks passed");if(next!=null)next.run();else show("Backup");});}
+ void migBackup(Runnable next){if(!p.getBoolean("mig_checks_pass",false)){migFail("backup","Run checks first and fix every ✗.");return;}
+  run(MIG_BACKUP,o->{String dir="";for(String l:o.split("\n"))if(l.startsWith("__SLEEK_MIG_BACKUP__"))dir=l.substring(20).trim();
+   int files=num(parseSummary(o),"backup_files");
+   if(dir.isEmpty()||o.contains("__SLEEK_MIG_BACKUP_FAIL__")||files<5){migFail("backup","Backup did not verify (files="+files+"). Free space / check root, then retry. Nothing was moved.\n"+o);return;}
+   p.edit().putString("mig_backup_dir",dir).putInt("mig_step",Math.max(2,p.getInt("mig_step",0))).apply();
+   migSetStatus("✓ Full backup saved + verified: "+dir+"\n"+files+" files: modules list+flags, module.prop + configs, Magisk settings, superuser grants, DenyList, magisk.db, boot image info (slot/fingerprint/hashes). Copy it off the phone if you can.");
+   logEvent("Migration backup saved");if(next!=null)next.run();else show("Backup");});}
+ void migMove(Runnable next){if(p.getString("mig_backup_dir","").isEmpty()){migFail("move","No verified backup yet — backup first.");return;}
+  run(SNAPSHOT+"; "+MIG_MOVE,o->{boolean ok=o.contains("__SLEEK_SNAPSHOT__")&&o.contains("__SLEEK_MIG_MOVED__")&&o.contains("mig_bad=0");
+   if(!ok){migFail("move","Move did not verify. Modules are untouched in /data/adb/modules; rollback = restore snapshot in Modules > Rescue.\n"+o);return;}
+   p.edit().putInt("mig_step",Math.max(3,p.getInt("mig_step",0))).apply();
+   migSetStatus("✓ Management moved to SleekGisk. Module files stayed in /data/adb/modules (where the Magisk daemon reads them — moving files out would break them); SleekGisk now manages flags/installs/rescue, snapshot saved, managed-by marker written.");
+   logEvent("Migration move done");if(next!=null)next.run();else show("Backup");});}
+ void migTest(Runnable next){run(migQueryCmd(),o->{Map<String,String>now=parseSummary(o);
+  Map<String,String>base=new HashMap<>();
+  for(String k:new String[]{"magisk_v","zygisk","mod_enabled","mod_disabled","su_allowed","denylist_n","settings_n"})base.put(k,p.getString("mig_base_"+k,""));
+  java.util.List<String>baseIds=new ArrayList<>(),nowIds=new ArrayList<>();
+  for(String x:p.getString("mig_base_ids","").split(","))if(!x.trim().isEmpty())baseIds.add(x.trim());
+  for(String x:now.getOrDefault("module_ids","").split(","))if(!x.trim().isEmpty())nowIds.add(x.trim());
+  java.util.List<String[]>rows=migTest(base,now,baseIds,nowIds);
+  StringBuilder b=new StringBuilder();for(String[] r:rows)b.append("pass".equals(r[0])?"✓ ":"✗ ").append(r[1]).append(" — ").append(r[2]).append("\n");
+  boolean pass=migTestPassed(rows);
+  p.edit().putBoolean("mig_test_pass",pass).putInt("mig_step",pass?Math.max(4,p.getInt("mig_step",0)):p.getInt("mig_step",0)).apply();
+  if(!pass){migFail("test",b.toString());return;}
+  migSetStatus("✓ Test passed — every item verified under SleekGisk management:\n"+b+"Uninstall step is now unlocked. It removes ONLY the Magisk app.");
+  logEvent("Migration test passed");if(next!=null)next.run();else show("Backup");});}
+ void migAbort(boolean rollback){
+  Runnable go=()->{cancelCountdown("migration abort");
+   if(rollback)run(RESTORE_SNAPSHOT,o->{toast(o.contains("__SLEEK_RESTORED__")?"Snapshot restored — reboot":"No snapshot to restore");});
+   SharedPreferences.Editor e=p.edit();for(String k:new ArrayList<>(p.getAll().keySet()))if(k.startsWith("mig_"))e.remove(k);
+   e.apply();migSetStatus(rollback?"Rolled back: module flags restored from snapshot, wizard reset. Backup kept in Download/sleekgisk-backup. If you already uninstalled the Magisk app and want it back, reinstall its APK — root/modules/images were never removed."
+    :"Aborted: wizard reset. Nothing was uninstalled; backup (if made) is kept in Download/sleekgisk-backup.");
+   appendLog("EVENT","migration "+(rollback?"rolled back":"aborted"));show("Backup");};
+  confirmForce(rollback?"Roll back migration?":"Abort migration?",
+   rollback?"Restores module flags from the last snapshot and resets the wizard. Backup files are kept.":"Resets the wizard. Nothing is uninstalled or deleted.",()->go.run());}
+ LinearLayout migrationCard(){LinearLayout c=card();c.addView(tv("Migrate Magisk → SleekGisk (one-click wizard)",19,TXT,true));
+  int step=Math.max(0,Math.min(5,p.getInt("mig_step",0)));
+  c.addView(stepper(new String[]{"Checks","Backup","Move","Test","Uninstall","Reboot"},step));
+  c.addView(tv("What actually moves: MANAGEMENT. The Magisk daemon + boot/init_boot patch stay, modules stay in /data/adb/modules where the daemon reads them, grants/DenyList/Zygisk stay in Magisk's database. SleekGisk takes over managing them. The old Magisk APP is uninstalled last, only after the test passes — never root, never images, never \"Restore Images\".\nHonest limit: no migration is 100% guaranteed. Every step verifies, any ✗ stops the wizard, and the backup + snapshot are your way back.",13,MUT,false));
+  String status=p.getString("mig_status","");if(!status.isEmpty()){TextView st=tv(status,13,TXT,false);st.setTextIsSelectable(true);c.addView(st);}
+  Button one=gateP(btn("▶ One-click: checks → backup → move → test",true));
+  one.setOnClickListener(v->confirmForce("Run one-click migration?","Runs checks, full backup, management move, then per-item test. Stops dead at any ✗. It does NOT uninstall the Magisk app and does NOT reboot — those stay your separate taps.",
+   ()->migRunChecks(()->migBackup(()->migMove(()->migTest(null))))));c.addView(one);
+  c.addView(tv("Or step by step:",14,TXT,true));
+  Button b1=gate(btn("1 · Run checks (root / Magisk / Zygisk / modules / storage / boot image)",false));
+  b1.setOnClickListener(v->migRunChecks(null));c.addView(b1);
+  Button b2=gate(btn("2 · Full backup (modules+configs, settings, grants, DenyList, boot info)",false),p.getBoolean("mig_checks_pass",false));
+  b2.setOnClickListener(v->migBackup(null));c.addView(b2);
+  Button b3=gate(btn("3 · Move management to SleekGisk (snapshot first)",false),!p.getString("mig_backup_dir","").isEmpty());
+  b3.setOnClickListener(v->confirmForce("Move management?","Snapshot first, then SleekGisk becomes the manager. Module files do not move.",()->migMove(null)));c.addView(b3);
+  Button b4=gate(btn("4 · Test everything carried over (per-item pass/fail)",false),step>=3);
+  b4.setOnClickListener(v->migTest(null));c.addView(b4);
+  boolean testPass=p.getBoolean("mig_test_pass",false);boolean magiskApp=pkg("com.topjohnwu.magisk");
+  c.addView(tv("5 · Uninstall old Magisk app — "+(testPass?"unlocked ✓":"locked until test passes 🔒"),15,TXT,true));
+  c.addView(tv(magiskApp?"App-only: Android's own uninstall screen for the Magisk app. Root, modules, grants and boot images are NOT removed. Never use Magisk's internal Uninstall / Restore Images."
+   :"No official Magisk app package found — nothing to uninstall (already gone, or hidden/renamed; SleekGisk removes nothing blind).",13,MUT,false));
+  Button b5=gateD(btn(magiskApp?"5 · Uninstall Magisk app (app only)":"5 · Magisk app already absent — skip",false),testPass);
+  b5.setOnClickListener(v->{if(!magiskApp){p.edit().putBoolean("mig_uninstalled",true).putInt("mig_step",5).apply();
+     migSetStatus("✓ Uninstall step skipped: no Magisk app package present. Reboot countdown is ready when you are.");show("Backup");return;}
+    confirmForce("Uninstall Magisk APP only?","Test passed. This opens Android's uninstall screen for the Magisk app only. Root/modules/images stay. SleekGisk is already allowed forever, so su keeps working.",
+     ()->{try{startActivity(new Intent(Intent.ACTION_DELETE,Uri.parse("package:com.topjohnwu.magisk")));}
+      catch(Exception e){toast("Could not open uninstall screen: "+e.getMessage());}});});c.addView(b5);
+  Button b5v=btn("Check Magisk app is gone",false);
+  b5v.setOnClickListener(v->{boolean gone=!pkg("com.topjohnwu.magisk");
+   if(gone&&testPass)p.edit().putBoolean("mig_uninstalled",true).putInt("mig_step",5).apply();
+   migSetStatus(gone?(testPass?"✓ Magisk app is gone. Root/modules/grants untouched. Reboot countdown is ready when you are."
+     :"Magisk app is absent, but the test step has not passed — countdown stays locked until checks/backup/move/test pass.")
+    :"Magisk app is still installed. Finish the system uninstall screen, then check again. Nothing else changed.");
+   show("Backup");});c.addView(b5v);
+  c.addView(tv("6 · Countdown reboot — only when YOU start it",15,TXT,true));
+  migCountTv=tv(migCountdown>=0?"Rebooting in "+migCountdown+"…":"No countdown running. Reboot proves everything survives a fresh boot; skipping is fine too.",14,WARNING,true);
+  c.addView(migCountTv);
+  Button b6=gate(btn("6 · Start 10s reboot countdown",true),p.getBoolean("mig_uninstalled",false),1);
+  b6.setOnClickListener(v->confirmForce("Start reboot countdown?","Visible 10-second countdown with a Cancel button. Leaving this screen or backgrounding the app cancels it. Nothing reboots until the countdown you started finishes.",
+   ()->{migCountdown=10;appendLog("EVENT","migration reboot countdown started by user");
+    migTick=new Runnable(){public void run(){if(migCountdown<0)return;
+     if(migCountTv!=null)migCountTv.setText("Rebooting in "+migCountdown+"… tap Cancel to stop");
+     int nxt=countdownNext(migCountdown,false);
+     if(nxt<0){migCountdown=-1;appendLog("EVENT","migration countdown finished — rebooting");
+      MainActivity.this.run("reboot",o->{});return;}
+     migCountdown=nxt;migHandler.postDelayed(this,1000);}};
+    migHandler.post(migTick);}));c.addView(b6);
+  Button cancel=btn("Cancel countdown",false);cancel.setOnClickListener(v->cancelCountdown("user tapped Cancel"));c.addView(cancel);
+  Button skip=gate(btn("Skip reboot — finish migration",false),testPass);
+  skip.setOnClickListener(v->{cancelCountdown("finished without reboot");
+   migSetStatus("✓ Migration finished without reboot. Confirm clean boot after your next reboot if SleekGisk asks. Backup: "+p.getString("mig_backup_dir","Download/sleekgisk-backup"));
+   logEvent("Migration finished (no reboot)");show("Backup");});c.addView(skip);
+  LinearLayout ab=new LinearLayout(this);
+  Button abort=btn("Abort wizard",false);abort.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
+  abort.setOnClickListener(v->migAbort(false));ab.addView(abort);
+  Button roll=gateD(btn("Rollback (restore snapshot)",false),true);
+  LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(0,-2,1);rp.setMargins(dp(8),0,0,0);roll.setLayoutParams(rp);
+  roll.setOnClickListener(v->migAbort(true));ab.addView(roll);c.addView(ab);
   return c;}
 
  LinearLayout parityCard(){LinearLayout c=card();c.addView(tv("Parity — Magisk + forks, honest",18,TXT,true));
-  c.addView(tv("✓ Real here: modules install/enable/disable/remove/action, WebUI detect, root shell terminal, su popup+log, add/edit/remove policies, denylist status/count (migration), logs, reboot grid, device/root-method detect + compat grey, bundled repo catalog Chinese→English, 3 dev made presets + simple themes, Monet, fades, banners, migration preflight/backup/verify.\n✓ In SleekGisk fork (unflashed): daemon, boot/init_boot patch, upstream superuser/modules.\n✗ Not yet real: SuList (Delta), App Profile (KernelSU), KPM (APatch), OTA boot streaming, timed-grant UI, live repo fetch (companion no-INTERNET by design), full TTY/ANSI terminal (companion = 1-command shell), timed grants in companion (forever only here).\nBy design, never: root-hiding, DenyList/HMA configuring, integrity/keybox bypass.",13,MUT,false));return c;}
+  c.addView(tv("✓ Real here: modules install/enable/disable/remove/action, WebUI detect, root shell terminal, su popup+log, add/edit/remove policies, denylist status/count (migration), logs, reboot grid, device/root-method detect + compat grey, bundled repo catalog Chinese→English, 6 dev made presets (Ops Timeline default, Reactor, Bento Vault + legacy) + simple themes, Monet, fades, banners, animated backgrounds with speed/intensity/off, one-click migration wizard (checks/backup/move/test/app-only uninstall/countdown reboot), home conflicts & suggestions on every preset.\n✓ In SleekGisk fork (unflashed): daemon, boot/init_boot patch, upstream superuser/modules.\n✗ Not yet real: SuList (Delta), App Profile (KernelSU), KPM (APatch), OTA boot streaming, timed-grant UI, live repo fetch (companion no-INTERNET by design), full TTY/ANSI terminal (companion = 1-command shell), timed grants in companion (forever only here).\nBy design, never: root-hiding, DenyList/HMA configuring, integrity/keybox bypass.",13,MUT,false));return c;}
  void device(){LinearLayout c=card();c.addView(tv("Device & root combos",20,TXT,true));
   String model=Build.MODEL,dev=Build.DEVICE,brand=Build.BRAND,rel=Build.VERSION.RELEASE;int api=Build.VERSION.SDK_INT;
   String kernel=System.getProperty("os.version","?");String arch=Build.SUPPORTED_ABIS.length>0?Build.SUPPORTED_ABIS[0]:"?";
@@ -656,13 +1035,15 @@ public class MainActivity extends Activity{
     run("tail -n 80 /data/adb/magisk.log 2>/dev/null || tail -n 80 /cache/magisk.log 2>/dev/null || echo 'No readable Magisk log (root not granted or log elsewhere).'",o->{if(gen==showGen)logTv.setText(o);});}});
   lc.addView(logBtn);lc.addView(logTv);content.addView(lc);
   // Load policies + calls in one root run
-  run("magisk --sqlite 'SELECT uid,package_name,policy,until FROM policies;' 2>/dev/null; echo __SLEEK_LOGSCHEMA__; magisk --sqlite \"SELECT sql FROM sqlite_master WHERE type='table' AND name='logs';\" 2>/dev/null; echo __SLEEK_LOGROWS__; magisk --sqlite 'SELECT * FROM logs ORDER BY time DESC LIMIT 30;' 2>/dev/null; echo __SLEEK_DONE__",
+  run("magisk --sqlite 'SELECT uid,package_name,policy,until FROM policies;' 2>/dev/null; echo __SLEEK_DENYLIST__; magisk --denylist status 2>/dev/null; magisk --denylist ls 2>/dev/null | wc -l; echo __SLEEK_LOGSCHEMA__; magisk --sqlite \"SELECT sql FROM sqlite_master WHERE type='table' AND name='logs';\" 2>/dev/null; echo __SLEEK_LOGROWS__; magisk --sqlite 'SELECT * FROM logs ORDER BY time DESC LIMIT 30;' 2>/dev/null; echo __SLEEK_DONE__",
    o->{if(gen!=showGen)return;
     String polPart=o,logPart="";int si=o.indexOf("__SLEEK_LOGSCHEMA__");if(si>=0){polPart=o.substring(0,si);logPart=o.substring(si);}
     suPolicies=parsePolicies(polPart);
     int allowed=0,denied=0;for(String[] r:suPolicies){if("1".equals(r[2]))allowed++;else denied++;}
     chips.removeAllViews();
-    chips.addView(chip("✓ "+allowed+" allowed",SUCCESS));
+     chips.addView(chip("✓ "+allowed+" allowed",SUCCESS));
+     String dl="";int di=o.indexOf("__SLEEK_DENYLIST__");if(di>=0){String[] dlLines=o.substring(di+18).trim().split("\n");if(dlLines.length>=2)dl=dlLines[0].trim()+" · "+dlLines[1].trim()+" listed";}
+     if(!dl.isEmpty()){TextView sp2=tv("  ",12,MUT,false);chips.addView(sp2);chips.addView(chip("DenyList "+dl,MUT));}
     TextView sp=tv("  ",12,MUT,false);chips.addView(sp);chips.addView(chip("✗ "+denied+" denied",PINK));
     if(suPolicies.isEmpty()){polList.removeAllViews();
      polList.addView(tv(looksLikeSuFailure(o)||!o.contains("__SLEEK_DONE__")?"No readable policies — grant SleekGisk root in Magisk, then Refresh.":"No policies yet. Tap + Add app above to pre-authorize one, or apps that ask for root will show up here after you decide.",14,MUT,false));}
@@ -820,7 +1201,7 @@ public class MainActivity extends Activity{
  // --- Settings v0.5.7: grouped, deduped, every row wired ---
  LinearLayout settingCard(String title,String desc){
   // Match Home: flat section, small header, hairline — glass card only on glass presets.
-  if(preset()!=0){LinearLayout c=card();c.addView(tv(title,17,TXT,true));if(desc!=null&&!desc.isEmpty())c.addView(tv(desc,12,MUT,false));content.addView(c);return c;}
+  if(preset()!=P_MINIMAL){LinearLayout c=card();c.addView(tv(title,17,TXT,true));if(desc!=null&&!desc.isEmpty())c.addView(tv(desc,12,MUT,false));content.addView(c);return c;}
   LinearLayout c=new LinearLayout(this);c.setOrientation(1);c.setPadding(dp(20),dp(16),dp(20),dp(4));
   int side=wide()?Math.max(dp(20),(getResources().getDisplayMetrics().widthPixels-dp(840))/2):dp(20);
   c.setPadding(side,dp(16),side,dp(4));
@@ -852,6 +1233,15 @@ public class MainActivity extends Activity{
   wrap.addView(row);wrap.addView(hairline());c.addView(wrap);}
  void settings(){
   LinearLayout intro=settingCard("Settings",PRESETS[preset()]+"  •  v"+versionName()+"  •  "+sizeClass()+" ("+widthDp()+"dp). Everything here is wired.");
+  LinearLayout all=settingCard("All screens","Every SleekGisk screen, whichever preset you use.");
+  String[][] screens={{"Search","Jump to a screen"},{"Dev made presets","Ops Timeline · Reactor · Bento Vault + legacy"},{"Modules","Install / enable / disable"},{"Superuser","Apps allowed / denied"},{"Terminal","Root shell"},{"Module repos","Catalog + compatibility"},{"Logs & crash reports","Crashes · errors · boot watchdog"},{"Backup & Restore","Migration wizard + settings"},{"Device & root combos","Magisk / KernelSU / APatch compat"},{"About SleekGisk","Version + parity, honest"}};
+  String[] dests={"Search","Presets","Modules","Superuser","Terminal","Repos","Logs","Backup","Device","About"};
+  for(int i=0;i<screens.length;i++){final String d=dests[i];
+   LinearLayout r=new LinearLayout(this);r.setGravity(Gravity.CENTER_VERTICAL);r.setPadding(0,dp(10),0,dp(10));
+   LinearLayout tx=new LinearLayout(this);tx.setOrientation(1);
+   tx.addView(tv(screens[i][0],15,TXT,false));tx.addView(tv(screens[i][1],12,MUT,false));
+   r.addView(tx,new LinearLayout.LayoutParams(0,-2,1));r.addView(tv("›",20,MUT,false));
+   r.setClickable(true);r.setOnClickListener(v->show(d));all.addView(r);all.addView(hairline());}
   // General
   LinearLayout g=settingCard("General","Startup and everyday behavior.");
   String[] startTabs={"Home","Modules","Superuser","Settings"};
@@ -883,7 +1273,7 @@ public class MainActivity extends Activity{
   ap.addView(tv("Dev made presets",16,TXT,true));
   ap.addView(tv("Full hand-made layouts — hero, cards, rows and mood all change.",12,MUT,false));
   for(int i=0;i<PRESETS.length;i++){final int idx=i;
-   int[][] pc={{0xFFA78BFA,0xFF7C6CF0},{0xFFFF4FD8,0xFF7C3AED},{0xFFFF5C8A,0xFF00E5CC}};
+   int[][] pc=presetSwatches();
    ap.addView(previewRow(PRESETS[i]+" — "+PRESET_SUB[i],preset()==i,pc[i],()->{p.edit().putInt("dev_preset",idx).apply();applyTheme();build();show("Settings");}));}
   choiceRow(ap,"Display mode",new String[]{"AMOLED","Dark","Light"},p.getInt("display_mode",0),i->{p.edit().putInt("display_mode",i).apply();applyTheme();rebuildPreservingScroll("Settings");});
   ap.addView(tv("Simple themes",16,TXT,true));
@@ -901,6 +1291,9 @@ public class MainActivity extends Activity{
   String[] banners={"Aurora","Sakura","Starfield","Waves","Grid","Minimal"};
   for(int i=0;i<banners.length;i++){final int idx=i;
    ap.addView(previewRow(banners[i],p.getInt("banner",0)==i,activeFade(),()->{p.edit().putInt("banner",idx).apply();rebuildPreservingScroll("Settings");}));}
+  ap.addView(tv("Background animation (concept presets)",15,TXT,true));
+  ap.addView(tv("Style, speed, intensity and off — applies live behind the whole screen. Banner above is for the legacy presets.",12,MUT,false));
+  LinearLayout bgc=bgAnimControls("Settings");ap.addView(bgc);
   choiceRow(ap,"Layout density",new String[]{"Compact","Comfort","Large"},p.getInt("density",1),i->{p.edit().putInt("density",i).apply();rebuildPreservingScroll("Settings");});
   float[] scales={0.9f,1f,1.15f,1.3f};int fsSel=1;for(int i=0;i<scales.length;i++)if(Math.abs(fontScale()-scales[i])<0.01f)fsSel=i;
   choiceRow(ap,"Font size",new String[]{"90%","100%","115%","130%"},fsSel,i->{p.edit().putFloat("font_scale",scales[i]).putBoolean("large_text",scales[i]>1f).apply();rebuildPreservingScroll("Settings");});
@@ -916,7 +1309,7 @@ public class MainActivity extends Activity{
   bk.addView(tv("Channel is a preference for Hub/manual installs; SleekGisk itself never phones home.",12,MUT,false));
   Button exp=btn("Export settings JSON",true);exp.setOnClickListener(v->{Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.setType("application/json");i.putExtra(Intent.EXTRA_TITLE,"sleekgisk-config.json");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,43);});bk.addView(exp);
   Button imp=btn("Import settings JSON",false);imp.setOnClickListener(v->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("*/*");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,44);});bk.addView(imp);
-  Button reset=btn("Reset settings to defaults",false);reset.setOnClickListener(v->confirm("Reset settings?","Theme/behavior return to Sleek defaults. Modules, Magisk policies and timeline are untouched.",()->{SharedPreferences.Editor e=p.edit();for(String k:new String[]{"dev_preset","theme","fade","banner","density","font_scale","large_text","display_mode","start_tab","module_sort","su_timeout","su_default","log_level","update_channel"})e.remove(k);e.apply();applyTheme();rebuildPreservingScroll("Settings");}));bk.addView(reset);
+  Button reset=btn("Reset settings to defaults",false);reset.setOnClickListener(v->confirm("Reset settings?","Theme/behavior return to Sleek defaults. Modules, Magisk policies and timeline are untouched.",()->{SharedPreferences.Editor e=p.edit();for(String k:new String[]{"dev_preset","theme","fade","banner","density","font_scale","large_text","display_mode","start_tab","module_sort","su_timeout","su_default","log_level","update_channel","bg_style","bg_speed","bg_intensity","bg_anim_on"})e.remove(k);e.apply();applyTheme();rebuildPreservingScroll("Settings");}));bk.addView(reset);
  }
  String exportConfig(){try{org.json.JSONObject o=new org.json.JSONObject();for(Map.Entry<String,?> e:p.getAll().entrySet()){if(e.getKey().startsWith("ui_"))continue;o.put(e.getKey(),e.getValue());}return o.toString(2);}catch(Exception e){return "{}";}}
  void importConfig(String json){try{org.json.JSONObject o=new org.json.JSONObject(json);SharedPreferences.Editor e=p.edit();java.util.Iterator<String> it=o.keys();
@@ -933,14 +1326,14 @@ public class MainActivity extends Activity{
    Map<String,String>scriptTxt=new HashMap<>();
    try(java.util.zip.ZipFile z=new java.util.zip.ZipFile(f)){java.util.Enumeration<? extends java.util.zip.ZipEntry> en=z.entries();while(en.hasMoreElements()){java.util.zip.ZipEntry e=en.nextElement();names.add(e.getName());
      long sz=e.getSize();if(sz>0)totalUncompressed+=sz;
-     boolean want=e.getName().equals("module.prop")||e.getName().equals("customize.sh")||e.getName().equals("post-fs-data.sh")||e.getName().equals("service.sh")||e.getName().equals("uninstall.sh")||e.getName().equals("action.sh")||e.getName().equals("system.prop");
+     boolean want=e.getName().equals("module.prop")||e.getName().endsWith(".sh")||e.getName().equals("system.prop")||e.getName().equals("sepolicy.rule");
      if(want&&!e.isDirectory()){try(InputStream pin=z.getInputStream(e)){ByteArrayOutputStream bos=new ByteArrayOutputStream();byte[]b2=new byte[4096];int n2;while((n2=pin.read(b2))>0&&bos.size()<262144)bos.write(b2,0,Math.min(n2,262144-bos.size()));String txt=bos.toString("UTF-8");if(e.getName().equals("module.prop"))propTxt=txt;else scriptTxt.put(e.getName(),txt);}}}}
    if(totalUncompressed>1024L*1024*1024){f.delete();runOnUiThread(()->new AlertDialog.Builder(this).setTitle("🛡 Brick guard stopped this").setMessage("STOP: ZIP expands to over 1 GB — zip bomb / not a normal module.\n\nNothing was installed.").setPositiveButton("OK",null).show());return;}
    String verdict=moduleZipVerdict(names,propTxt);
    if(!verdict.startsWith("OK:")){f.delete();runOnUiThread(()->new AlertDialog.Builder(this).setTitle("🛡 Brick guard stopped this").setMessage(verdict+"\n\nNothing was installed.").setPositiveButton("OK",null).show());return;}
    String mid=verdict.substring(3);Map<String,String>mp=parseProp(propTxt);
    java.util.List<String>danger=new ArrayList<>();
-   for(Map.Entry<String,String> e:scriptTxt.entrySet()){java.util.List<String>d=e.getKey().equals("system.prop")?propDanger(e.getValue()):scriptDanger(e.getValue());for(String x:d)danger.add(e.getKey()+": "+x);}
+   for(Map.Entry<String,String> e:scriptTxt.entrySet()){java.util.List<String>d=e.getKey().equals("system.prop")?propDanger(e.getValue()):e.getKey().equals("sepolicy.rule")?sepolicyDanger(e.getValue()):scriptDanger(e.getValue());for(String x:d)danger.add(e.getKey()+": "+x);}
    if(!danger.isEmpty()){f.delete();StringBuilder dm=new StringBuilder("STOP: this module's own scripts would:\n");for(String x:danger)dm.append("• ").append(x).append("\n");dm.append("\nBlocked before customize.sh could run. Nothing was installed.");runOnUiThread(()->new AlertDialog.Builder(this).setTitle("🛡 Brick guard stopped this").setMessage(dm.toString()).setPositiveButton("OK",null).show());return;}
    java.util.List<String>risks=moduleZipRisks(names);
    boolean blocked=mutationBlocked();
@@ -954,10 +1347,12 @@ public class MainActivity extends Activity{
    runOnUiThread(()->{AlertDialog.Builder b=new AlertDialog.Builder(this).setTitle(blocked?"🛑 Brick guard":"Verify module — quarantine install?").setMessage(msg.toString()).setNegativeButton("Cancel",(d,w)->f.delete());
     if(!blocked)b.setPositiveButton("Snapshot + Stage disabled", (d,w)->ex.execute(()->{
      // Someone else (Magisk app) may have staged a change this boot — never stack on it.
-     String staged=execRoot("ls /data/adb/modules_update 2>/dev/null; echo __SLEEK_STAGED_LIST_END__",30);
-     String stagedList=staged.replace("__SLEEK_STAGED_LIST_END__","").trim();
-     if(!stagedList.isEmpty()&&!stagedList.equals(mid)){f.delete();runOnUiThread(()->new AlertDialog.Builder(this).setTitle("🛑 Brick guard").setMessage("Another module change is already staged for next reboot: "+stagedList+"\n\nReboot and confirm clean boot first. Nothing was installed.").setPositiveButton("OK",null).show());return;}
-     execRoot(SNAPSHOT,30);
+     String staged=execRoot("for d in /data/adb/modules_update/*/; do [ -d \"$d\" ] && echo staged:$(basename \"$d\"); done; for d in /data/adb/modules/*/; do [ -f \"$d/remove\" ] && echo remove:$(basename \"$d\"); done; echo __SLEEK_PROBE_OK__",30);
+     java.util.List<String>bad=stagedConflicts(staged,mid);
+     if(!staged.contains("__SLEEK_PROBE_OK__")||!bad.isEmpty()){f.delete();runOnUiThread(()->new AlertDialog.Builder(this).setTitle("\uD83D\uDED1 Brick guard").setMessage((bad.isEmpty()?"Could not verify staged changes (root probe failed) \u2014 failing closed.":"Another module change is already waiting for reboot: "+String.join(", ",bad))+"\n\nReboot and confirm clean boot first. Nothing was installed.").setPositiveButton("OK",null).show());return;}
+     if(mutationBlocked()){f.delete();runOnUiThread(()->new AlertDialog.Builder(this).setTitle("\uD83D\uDED1 Brick guard").setMessage(mutationBlockWhy()+"\n\nNothing was installed.").setPositiveButton("OK",null).show());return;}
+     String snap=execRoot(SNAPSHOT,30);
+     if(!snap.contains("__SLEEK_SNAPSHOT__")){f.delete();runOnUiThread(()->new AlertDialog.Builder(this).setTitle("\uD83D\uDED1 Brick guard").setMessage("Snapshot before install failed \u2014 refusing to install without a way back. Check root/storage. Nothing was installed.").setPositiveButton("OK",null).show());return;}
      // Install, then quarantine + verify in the same root shell. Any miss = delete the
      // staged copy (auto-rollback) so a half-installed module can never load.
      String cmd="magisk --install-module '"+f.getAbsolutePath()+"'; ec=$?; echo __EXIT__$ec; "
@@ -968,11 +1363,626 @@ public class MainActivity extends Activity{
       +"else rm -rf '/data/adb/modules_update/"+mid+"'; echo __SLEEK_ROLLED_BACK__; fi";
      String o=execRoot(cmd,180);
      f.delete();boolean ok=installLooksDone(o);
-     if(ok){recordMutation("Quarantine-installed "+mid+" (disabled, not loaded)");p.edit().putString("disabled_boot_"+mid,bootId()).apply();}
+     if(ok){recordMutation("Quarantine-installed "+mid+" (disabled, not loaded)",mid);p.edit().putString("disabled_boot_"+mid,bootId()).apply();}
      runOnUiThread(()->{logEvent("Module install "+mid+(ok?" staged DISABLED (quarantine)":" FAILED, rolled back"));new AlertDialog.Builder(this).setTitle(ok?"✓ Staged DISABLED — reboot":"✗ Install failed — rolled back").setMessage((ok?"Reboot now. The module lands disabled and does NOT load. Confirm clean boot in Modules, then Enable it as the next single change. Cancel staged install is in Modules until you reboot.\n\n":"Nothing is staged; any partial copy was deleted. Full log:\n\n")+ (o.length()>3500?o.substring(o.length()-3500):o)).setPositiveButton("OK",(dd,ww)->show("Modules")).show();});
     }));
     b.show();});
    }catch(Exception e){runOnUiThread(()->toast("Install failed: "+e.getMessage()));}});}
+ // ===== v0.9 concept presets: Ops Timeline (default) / Reactor / Bento Vault =====
+ // Exact concept layout/colors/navigation; text adapted to real Magisk jobs.
+ // Every number below comes from the summary root query or local prefs/log.
+ TextView mono(String s,int sz,int col,boolean bold){TextView t=tv(s,sz,col,bold);t.setTypeface(Typeface.MONOSPACE);return t;}
+ TextView sumTv(String key,String s,int sz,int col,boolean bold){TextView t=tv(s,sz,col,bold);sumViews.put(key,t);return t;}
+ GradientDrawable roundBg(int color,int radius,int stroke){GradientDrawable g=new GradientDrawable();g.setColor(color);g.setCornerRadius(dp(radius));if(stroke!=0)g.setStroke(dp(1),stroke);return g;}
+ GradientDrawable gradRound(int[] cols,int radius,int stroke){GradientDrawable g=new GradientDrawable(GradientDrawable.Orientation.TL_BR,cols);g.setCornerRadius(dp(radius));if(stroke!=0)g.setStroke(dp(1),stroke);return g;}
+ class IconView extends View{String kind;int col;IconView(String k,int c){super(MainActivity.this);kind=k;col=c;setContentDescription(k);}
+  protected void onDraw(Canvas cv){float W=getWidth(),H=getHeight();if(W<=0)return;float u=Math.min(W,H)/24f;cv.translate((W-24*u)/2,(H-24*u)/2);cv.scale(u,u);
+   Paint pt=new Paint(Paint.ANTI_ALIAS_FLAG);pt.setStyle(Paint.Style.STROKE);pt.setStrokeWidth(1.8f);pt.setStrokeCap(Paint.Cap.ROUND);pt.setStrokeJoin(Paint.Join.ROUND);pt.setColor(col);
+   Paint fl=new Paint(Paint.ANTI_ALIAS_FLAG);fl.setColor(col);
+   switch(kind){
+    case "grid":for(int i=0;i<4;i++){float x=4+(i%2)*9,y=4+(i/2)*9;cv.drawRoundRect(x,y,x+7,y+7,2,2,pt);}break;
+    case "layers":for(int i=0;i<3;i++){float y=5+i*6;Path q=new Path();q.moveTo(12,y);q.lineTo(21,y+4);q.lineTo(12,y+8);q.lineTo(3,y+4);q.close();cv.drawPath(q,pt);}break;
+    case "shield":{Path q=new Path();q.moveTo(12,3);q.lineTo(19,5.5f);q.lineTo(19,11);q.quadTo(19,17,12,21);q.quadTo(5,17,5,11);q.lineTo(5,5.5f);q.close();cv.drawPath(q,pt);
+     Path c=new Path();c.moveTo(9,11.5f);c.lineTo(11.2f,13.7f);c.lineTo(15,9.5f);cv.drawPath(c,pt);break;}
+    case "terminal":cv.drawRoundRect(3,5,21,19,3,3,pt);{Path q=new Path();q.moveTo(7,9.5f);q.lineTo(10.5f,12);q.lineTo(7,14.5f);cv.drawPath(q,pt);cv.drawLine(12.5f,15.5f,17,15.5f,pt);}break;
+    case "gear":cv.drawCircle(12,12,3.2f,pt);for(int i=0;i<8;i++){double a=i*Math.PI/4;cv.drawLine(12+(float)Math.cos(a)*5.5f,12+(float)Math.sin(a)*5.5f,12+(float)Math.cos(a)*8.5f,12+(float)Math.sin(a)*8.5f,pt);}break;
+    case "home":{Path q=new Path();q.moveTo(4,11);q.lineTo(12,4);q.lineTo(20,11);cv.drawPath(q,pt);cv.drawRoundRect(6.5f,10,17.5f,20,1.5f,1.5f,pt);}break;
+    case "bell":{Path q=new Path();q.moveTo(6,16);q.quadTo(6,7,12,5);q.quadTo(18,7,18,16);q.lineTo(20,19);q.lineTo(4,19);q.close();cv.drawPath(q,pt);cv.drawCircle(12,21,1.4f,fl);}break;
+    case "search":cv.drawCircle(10.5f,10.5f,6,pt);cv.drawLine(15,15,20.5f,20.5f,pt);break;
+    case "cube":{Path q=new Path();q.moveTo(12,3);q.lineTo(20,7.5f);q.lineTo(20,16.5f);q.lineTo(12,21);q.lineTo(4,16.5f);q.lineTo(4,7.5f);q.close();cv.drawPath(q,pt);
+     cv.drawLine(4,7.5f,12,12,pt);cv.drawLine(20,7.5f,12,12,pt);cv.drawLine(12,12,12,21,pt);break;}
+    case "doc":cv.drawRoundRect(6,3,18,21,2,2,pt);cv.drawLine(9,9,15,9,pt);cv.drawLine(9,13,15,13,pt);cv.drawLine(9,17,13,17,pt);break;
+    case "chip":cv.drawRoundRect(7,7,17,17,2,2,pt);cv.drawRoundRect(10,10,14,14,1,1,pt);
+     for(int i=0;i<3;i++){float o=9+i*3;cv.drawLine(o,3,o,7,pt);cv.drawLine(o,17,o,21,pt);cv.drawLine(3,o,7,o,pt);cv.drawLine(17,o,21,o,pt);}break;
+    case "bolt":{Path q=new Path();q.moveTo(13,2);q.lineTo(5,13);q.lineTo(11,13);q.lineTo(9,22);q.lineTo(19,10);q.lineTo(13,10);q.close();cv.drawPath(q,fl);break;}
+    case "plus":cv.drawCircle(12,12,9,pt);cv.drawLine(12,8,12,16,pt);cv.drawLine(8,12,16,12,pt);break;
+    case "upload":{Path q=new Path();q.moveTo(12,15);q.lineTo(12,4);q.moveTo(7,8.5f);q.lineTo(12,3.5f);q.lineTo(17,8.5f);cv.drawPath(q,pt);
+     Path t=new Path();t.moveTo(4,15);t.lineTo(4,20);t.lineTo(20,20);t.lineTo(20,15);cv.drawPath(t,pt);break;}
+    case "check":cv.drawCircle(12,12,9,pt);{Path q=new Path();q.moveTo(8,12.5f);q.lineTo(11,15.5f);q.lineTo(16,9);cv.drawPath(q,pt);}break;
+    default:cv.drawCircle(12,12,8,pt);}}}
+ class SLogoView extends View{int c1,c2;SLogoView(int a,int b){super(MainActivity.this);c1=a;c2=b;setContentDescription("SleekGisk");}
+  protected void onDraw(Canvas cv){float W=getWidth(),H=getHeight();if(W<=0)return;
+   Paint pt=new Paint(Paint.ANTI_ALIAS_FLAG);pt.setStyle(Paint.Style.STROKE);pt.setStrokeWidth(W*0.11f);pt.setStrokeCap(Paint.Cap.ROUND);
+   pt.setShader(new LinearGradient(0,0,W,H,new int[]{c1,c2},null,Shader.TileMode.CLAMP));
+   Path q=new Path();q.moveTo(W*0.78f,H*0.22f);q.quadTo(W*0.62f,H*0.06f,W*0.42f,H*0.12f);q.quadTo(W*0.18f,H*0.20f,W*0.24f,H*0.38f);
+   q.quadTo(W*0.30f,H*0.52f,W*0.58f,H*0.54f);q.quadTo(W*0.84f,H*0.56f,W*0.78f,H*0.76f);q.quadTo(W*0.72f,H*0.94f,W*0.42f,H*0.92f);q.quadTo(W*0.24f,H*0.90f,W*0.18f,H*0.78f);
+   cv.drawPath(q,pt);}}
+ class BgView extends View{float phase=0;BgView(Context c){super(c);}
+  protected void onDraw(Canvas cv){int W=getWidth(),H=getHeight();if(W<=0||H<=0)return;cv.drawColor(BG);
+   int style=bgStyle();float inten=bgIntensity();if(style==5||inten<=0)return;
+   if(style==1){Paint ln=new Paint();ln.setColor(alpha(0xFFB9F73C,(int)(16*inten)));ln.setStrokeWidth(1);
+    for(int y=0;y<H;y+=dp(4))cv.drawLine(0,y,W,y,ln);
+    float by=((phase*1.15f)%1.15f-0.08f)*H;Paint band=new Paint();
+    band.setShader(new LinearGradient(0,by-dp(70),0,by+dp(70),new int[]{0,alpha(0xFFB9F73C,(int)(38*inten)),0},null,Shader.TileMode.CLAMP));
+    cv.drawRect(0,0,W,H,band);}
+   else if(style==2){Paint pt=new Paint(Paint.ANTI_ALIAS_FLAG);pt.setStyle(Paint.Style.STROKE);
+    float cx=W*0.5f,cy=H*0.42f;
+    for(int i=0;i<7;i++){float r=dp(90+i*34);pt.setStrokeWidth(i%2==0?1.6f:1f);
+     pt.setColor(alpha(i%2==0?0xFFFF4FD8:0xFF8B5CF6,(int)((34-i*3)*inten)));
+     cv.save();cv.rotate(phase*360*(i%2==0?1:-1)+i*24,cx,cy);
+     cv.drawArc(cx-r,cy-r,cx+r,cy+r,i*40,250,false,pt);cv.restore();}
+    Paint dot=new Paint(Paint.ANTI_ALIAS_FLAG);
+    for(int i=0;i<36;i++){float px=(i*97)%W,py=(i*61)%H;float tw=0.4f+0.6f*(float)Math.abs(Math.sin((phase+i*0.17)*6.283));
+     dot.setColor(alpha(i%3==0?0xFFFF4FD8:0xFFB9A8FF,(int)(90*inten*tw)));cv.drawCircle(px,py,i%5==0?dp(2):dp(1),dot);}}
+   else if(style==3){int[] cols={0xFF8B5CF6,0xFF22D3EE,0xFFFF4FD8};
+    for(int i=0;i<3;i++){float cx=W*(0.15f+0.35f*i)+(float)Math.sin((phase+i*0.33)*6.283)*dp(30);
+     float cy=H*(0.82f-0.1f*i)+(float)Math.cos((phase+i*0.27)*6.283)*dp(20);
+     Paint orb=new Paint(Paint.ANTI_ALIAS_FLAG);
+     orb.setShader(new RadialGradient(cx,cy,dp(190),new int[]{alpha(cols[i],(int)(64*inten)),0},null,Shader.TileMode.CLAMP));
+     cv.drawRect(0,0,W,H,orb);}}
+   else if(style==4){Paint ln=new Paint();ln.setColor(alpha(ACC,(int)(30*inten)));ln.setStrokeWidth(1);
+    for(int x=0;x<W;x+=dp(26))cv.drawLine(x,0,x,H,ln);for(int y=0;y<H;y+=dp(26))cv.drawLine(0,y,W,y,ln);
+    float sx=((phase*1.2f)%1.2f-0.1f)*W;Paint scan=new Paint();
+    scan.setShader(new LinearGradient(sx-dp(50),0,sx+dp(50),0,new int[]{0,alpha(ACC,(int)(52*inten)),0},null,Shader.TileMode.CLAMP));
+    cv.drawRect(0,0,W,H,scan);}}}
+ class RingView extends View{float phase=0;RingView(Context c){super(c);setContentDescription("Reactor ring");}
+  protected void onDraw(Canvas cv){float W=getWidth(),H=getHeight();if(W<=0)return;float cx=W/2,cy=H/2,R=Math.min(W,H)*0.46f;
+   float inten=Math.max(0.05f,bgIntensity());
+   Paint pt=new Paint(Paint.ANTI_ALIAS_FLAG);pt.setStyle(Paint.Style.STROKE);pt.setStrokeCap(Paint.Cap.ROUND);
+   for(int i=0;i<16;i++){float r=R*(0.62f+0.026f*i);pt.setStrokeWidth(i%4==0?2.4f:1.2f);
+    int col=i%3==0?0xFFFF4FD8:i%3==1?0xFF8B5CF6:0xFF6D5DF6;
+    pt.setColor(alpha(col,(int)((150-i*6)*inten)));
+    cv.save();cv.rotate(phase*360*(i%2==0?1:-0.6f)+i*17,cx,cy);
+    cv.drawArc(cx-r,cy-r,cx+r,cy+r,i*23,300-(i%5)*36,false,pt);cv.restore();}
+   for(int k=0;k<2;k++){cv.save();cv.translate(cx,cy);cv.rotate(-18+k*36);cv.scale(1f,0.42f);
+    pt.setStrokeWidth(1.4f);pt.setColor(alpha(k==0?0xFFFF4FD8:0xFF22D3EE,(int)(110*inten)));
+    float rr=R*(1.02f+k*0.1f);cv.drawCircle(0,0,rr,pt);
+    Paint dot=new Paint(Paint.ANTI_ALIAS_FLAG);dot.setColor(alpha(0xFFFF7AC6,(int)(220*inten)));
+    double a=(phase+k*0.5)*6.283;cv.drawCircle((float)Math.cos(a)*rr,(float)Math.sin(a)*rr,dp(3),dot);cv.restore();}
+   Paint dot=new Paint(Paint.ANTI_ALIAS_FLAG);
+   for(int i=0;i<44;i++){double a=i*2.399+phase*6.283;float r=R*(0.7f+((i*37)%40)/100f);
+    dot.setColor(alpha(i%3==0?0xFFFF4FD8:0xFFB9A8FF,(int)(140*inten)));
+    cv.drawCircle(cx+(float)Math.cos(a)*r,cy+(float)Math.sin(a)*r*0.94f,i%6==0?dp(2):dp(1),dot);}}}
+ class SparkView extends View{int col;int seed;boolean dots;SparkView(int c,int s,boolean d){super(MainActivity.this);col=c;seed=s;dots=d;}
+  protected void onDraw(Canvas cv){float W=getWidth(),H=getHeight();if(W<=0)return;
+   Paint pt=new Paint(Paint.ANTI_ALIAS_FLAG);pt.setStyle(Paint.Style.STROKE);pt.setStrokeWidth(dp(2));pt.setStrokeCap(Paint.Cap.ROUND);pt.setColor(alpha(col,0xCC));
+   Path q=new Path();int n=14;
+   for(int i=0;i<n;i++){float x=W*i/(n-1);float y=H*(0.55f+0.34f*(float)Math.sin(i*1.35+seed)+0.12f*(float)Math.sin(i*3.1+seed*2));
+    if(i==0)q.moveTo(x,y);else q.lineTo(x,y);
+    if(dots){Paint d=new Paint(Paint.ANTI_ALIAS_FLAG);d.setColor(col);cv.drawCircle(x,y,dp(2),d);}}
+   cv.drawPath(q,pt);}}
+ View avatarView(int size){FrameLayout f=new FrameLayout(this);
+  ImageView im=assetImg("kitsune-logo.png");im.setPadding(dp(4),dp(4),dp(4),dp(4));
+  GradientDrawable ring=new GradientDrawable();ring.setShape(GradientDrawable.OVAL);
+  ring.setColors(new int[]{0xFFFF4FD8,0xFF7C3AED});ring.setGradientType(GradientDrawable.LINEAR_GRADIENT);
+  f.setBackground(ring);f.addView(im,new FrameLayout.LayoutParams(-1,-1));
+  f.setLayoutParams(new LinearLayout.LayoutParams(dp(size),dp(size)));
+  f.setContentDescription("About SleekGisk");f.setClickable(true);f.setOnClickListener(v->show("About"));return f;}
+ View bellView(){FrameLayout f=new FrameLayout(this);f.setLayoutParams(new LinearLayout.LayoutParams(dp(40),dp(40)));
+  IconView ic=new IconView("bell",TXT);f.addView(ic,new FrameLayout.LayoutParams(dp(26),dp(26),Gravity.CENTER));
+  if(!p.getString("boot_watchdog","").isEmpty()||!p.getString("pending_change","").isEmpty()){
+   View dot=new View(this);GradientDrawable d=new GradientDrawable();d.setShape(GradientDrawable.OVAL);d.setColor(preset()==P_OPS?0xFFB9F73C:0xFFFF4FD8);
+   dot.setBackground(d);f.addView(dot,new FrameLayout.LayoutParams(dp(9),dp(9),Gravity.TOP|Gravity.END));}
+  f.setContentDescription("Logs and alerts");f.setClickable(true);f.setOnClickListener(v->show("Logs"));return f;}
+ FrameLayout navItem(String kind,String dest,String desc,int size){FrameLayout f=new FrameLayout(this);
+  IconView ic=new IconView(kind,MUT);ic.setContentDescription(desc);
+  f.addView(ic,new FrameLayout.LayoutParams(dp(size),dp(size),Gravity.CENTER));
+  f.setContentDescription(desc);f.setClickable(true);f.setOnClickListener(v->show(dest));
+  navBtns.add(f);navDests.add(dest);return f;}
+ void refreshNav(){for(int i=0;i<navBtns.size();i++){View f=navBtns.get(i);String dest=navDests.get(i);
+   boolean sel=dest.equals(tab);IconView ic=null;
+   if(f instanceof FrameLayout&&((FrameLayout)f).getChildCount()>0&&((FrameLayout)f).getChildAt(0) instanceof IconView)ic=(IconView)((FrameLayout)f).getChildAt(0);
+   if(preset()==P_OPS){f.setBackground(sel?roundBg(0xFFB9F73C,14,0):null);if(ic!=null){ic.col=sel?0xFF0A1400:0xFFD7DEE3;ic.invalidate();}}
+   else if(preset()==P_REACTOR){f.setBackground(sel?gradRound(new int[]{0xFFFF4FD8,0xFF7C3AED},18,0):null);if(ic!=null){ic.col=sel?Color.WHITE:MUT;ic.invalidate();}}}}
+ void buildConcept(){FrameLayout frame=new FrameLayout(this);frame.setBackgroundColor(BG);
+  bgView=new BgView(this);frame.addView(bgView,new FrameLayout.LayoutParams(-1,-1));
+  root=new LinearLayout(this);
+  scrollView=new ScrollView(this);content=new LinearLayout(this);content.setOrientation(1);
+  content.setPadding(0,dp(4),0,dp(24));scrollView.addView(content);
+  if(preset()==P_OPS){root.setOrientation(0);
+   LinearLayout rail=new LinearLayout(this);rail.setOrientation(1);rail.setGravity(Gravity.CENTER_HORIZONTAL);
+   rail.setPadding(dp(8),dp(16),dp(8),dp(14));rail.setBackgroundColor(0x66000000);
+   SLogoView logo=new SLogoView(0xFFB9F73C,0xFF7ED957);rail.addView(logo,new LinearLayout.LayoutParams(dp(38),dp(38)));
+   String[][] items={{"grid","Home","Overview"},{"layers","Modules","Modules"},{"shield","Superuser","Superuser"},{"terminal","Terminal","Terminal"},{"gear","Settings","Settings"}};
+   for(String[] it:items){FrameLayout n=navItem(it[0],it[1],it[2],26);
+    LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(50),dp(50));lp.setMargins(0,dp(10),0,0);rail.addView(n,lp);}
+   View spacer=new View(this);rail.addView(spacer,new LinearLayout.LayoutParams(-1,0,1));
+   FrameLayout cust=navItem("gear","Presets","Customize",24);rail.addView(cust,new LinearLayout.LayoutParams(dp(50),dp(50)));
+   View av=avatarView(42);LinearLayout.LayoutParams alp=new LinearLayout.LayoutParams(dp(42),dp(42));alp.setMargins(0,dp(10),0,0);rail.addView(av,alp);
+   root.addView(rail,new LinearLayout.LayoutParams(dp(66),-1));
+   View div=new View(this);div.setBackgroundColor(0xFF1C262C);root.addView(div,new LinearLayout.LayoutParams(dp(1),-1));
+   root.addView(scrollView,new LinearLayout.LayoutParams(0,-1,1));
+  }else{root.setOrientation(1);
+   LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setPadding(dp(20),dp(16),dp(20),dp(6));
+   top.addView(new SLogoView(0xFFFF4FD8,0xFF7C3AED),new LinearLayout.LayoutParams(dp(36),dp(36)));
+   TextView ttl=tv("SleekGisk",19,TXT,true);ttl.setPadding(dp(10),0,0,0);top.addView(ttl,new LinearLayout.LayoutParams(0,-2,1));
+   if(preset()==P_REACTOR)top.addView(bellView());
+   else{FrameLayout sf=new FrameLayout(this);sf.setLayoutParams(new LinearLayout.LayoutParams(dp(40),dp(40)));
+    sf.addView(new IconView("search",TXT),new FrameLayout.LayoutParams(dp(25),dp(25),Gravity.CENTER));
+    sf.setContentDescription("Search SleekGisk");sf.setClickable(true);sf.setOnClickListener(v->show("Search"));top.addView(sf);}
+   top.addView(avatarView(40));root.addView(top);
+   root.addView(scrollView,new LinearLayout.LayoutParams(-1,0,1));
+   if(preset()==P_REACTOR){LinearLayout dock=new LinearLayout(this);dock.setGravity(Gravity.CENTER_VERTICAL);
+    dock.setPadding(dp(8),dp(6),dp(8),dp(6));dock.setBackground(roundBg(0xE614102A,26,alpha(ACC,0x55)));
+    String[][] items={{"home","Home","Home"},{"grid","Modules","Modules"},{"shield","Superuser","Superuser"},{"terminal","Terminal","Terminal"},{"gear","Settings","Settings"}};
+    for(String[] it:items){FrameLayout n=navItem(it[0],it[1],it[2],26);dock.addView(n,new LinearLayout.LayoutParams(0,dp(54),1));}
+    LinearLayout.LayoutParams dl=new LinearLayout.LayoutParams(-1,-2);dl.setMargins(dp(16),dp(4),dp(16),dp(14));root.addView(dock,dl);}}
+  frame.addView(root,new FrameLayout.LayoutParams(-1,-1));
+  nav=null;setContentView(frame);refreshNav();startFade();}
+ LinearLayout bentoSegmented(String selected){LinearLayout seg=new LinearLayout(this);
+  seg.setPadding(dp(4),dp(4),dp(4),dp(4));seg.setBackground(roundBg(0xFF12182A,999,alpha(MUT,0x33)));
+  for(String name:new String[]{"Home","Modules","Settings"}){boolean on=name.equals(selected);
+   TextView t=tv(name,14,on?0xFF0B0E18:TXT,on);t.setGravity(Gravity.CENTER);t.setPadding(0,dp(9),0,dp(9));
+   if(on)t.setBackground(roundBg(0xFFFFFFFF,999,0));
+   t.setClickable(true);t.setOnClickListener(v->show(name));
+   seg.addView(t,new LinearLayout.LayoutParams(0,-2,1));}
+  LinearLayout wrap=new LinearLayout(this);wrap.setOrientation(1);wrap.setPadding(dp(18),dp(8),dp(18),dp(4));wrap.addView(seg);return wrap;}
+ void pickModuleZip(){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("*/*");
+  i.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"application/zip","application/octet-stream"});
+  i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,42);}
+ // --- Real summary data: one root query, parsed key=value ---
+ static java.util.Map<String,String> parseSummary(String o){java.util.Map<String,String>m=new HashMap<>();
+  if(o==null)return m;for(String line:o.split("\n")){int e=line.indexOf('=');
+   if(e>0)m.put(line.substring(0,e).trim(),line.substring(e+1).trim());}return m;}
+ static String fmtUptime(long ms){long min=ms/60000;long d=min/1440,h=(min%1440)/60,m=min%60;
+  return d>0?d+"d "+h+"h":h>0?h+"h "+m+"m":m+"m";}
+ String bootClock(){long boot=System.currentTimeMillis()-SystemClock.elapsedRealtime();
+  return new java.text.SimpleDateFormat("HH:mm:ss",java.util.Locale.US).format(new java.util.Date(boot));}
+ String nowClock(){return new java.text.SimpleDateFormat("HH:mm:ss",java.util.Locale.US).format(new java.util.Date());}
+ int logLinesToday(){try{String today=new java.text.SimpleDateFormat("yyyy-MM-dd",java.util.Locale.US).format(new java.util.Date());
+   String t=new String(java.nio.file.Files.readAllBytes(logFile().toPath()),"UTF-8");int n=0;
+   for(String l:t.split("\n"))if(l.startsWith(today))n++;return n;}catch(Exception e){return 0;}}
+ static String sizeLabel(long kb){if(kb<1024)return kb+" KB";if(kb<1024*1024)return Math.round(kb/1024f)+" MB";
+  return String.format(java.util.Locale.US,"%.1f GB",kb/1048576f);}
+ void loadSummary(){if(summaryCache!=null&&System.currentTimeMillis()-summaryAt<30000){applySummary();return;}
+  if(!p.getBoolean("auto_su",true)&&!Boolean.TRUE.equals(rootGranted)){applySummary();return;}
+  final int gen=showGen;
+  run("echo uid=$(id -u); echo magisk_v=$(magisk -v 2>/dev/null); echo magisk_V=$(magisk -V 2>/dev/null); "
+   +"echo zygisk=$(magisk --sqlite \"SELECT value FROM settings WHERE key='zygisk';\" 2>/dev/null); "
+   +"t=0;e=0;d=0;r=0;z=0;bad=; for m in /data/adb/modules/*/; do [ -d \"$m\" ] || continue; t=$((t+1)); if [ -f \"$m/disable\" ]; then d=$((d+1)); else e=$((e+1)); [ -d \"$m/zygisk\" ] && z=$((z+1)); fi; [ -f \"$m/remove\" ] && r=$((r+1)); pid=$(sed -n 's/^id=//p' \"$m/module.prop\" 2>/dev/null | head -1); [ \"$pid\" = \"$(basename \"$m\")\" ] || bad=\"$bad$(basename \"$m\"),\"; done; "
+   +"echo mod_total=$t; echo mod_enabled=$e; echo mod_disabled=$d; echo mod_remove=$r; echo zygisk_mods=$z; echo bad_ids=$bad; "
+   +"echo dup_ids=$(for m in /data/adb/modules/*/; do [ -f \"$m/module.prop\" ] && sed -n 's/^id=//p' \"$m/module.prop\" | head -1; done | sort | uniq -d | tr '\\n' ','); "
+   +"s=0; for m in /data/adb/modules_update/*/; do [ -d \"$m\" ] && s=$((s+1)); done; echo mod_staged=$s; "
+   +"echo su_allowed=$(magisk --sqlite \"SELECT count(*) FROM policies WHERE policy=1;\" 2>/dev/null); "
+   +"echo su_pkgs=$(magisk --sqlite \"SELECT package_name FROM policies WHERE policy=1 LIMIT 3;\" 2>/dev/null | tr '\\n' ','); "
+   +"echo denylist=$(magisk --denylist status 2>/dev/null); echo denylist_n=$(magisk --denylist ls 2>/dev/null | wc -l); "
+   +"echo selinux=$(getenforce 2>/dev/null); echo kernel=$(uname -r); "
+   +"echo mod_kb=$(du -sk /data/adb/modules 2>/dev/null | cut -f1); "
+   +"echo data_pct=$(df -P /data 2>/dev/null | tail -1 | awk '{print $5}' | tr -d %); "
+   +"echo data_free_kb=$(df -P /data 2>/dev/null | tail -1 | awk '{print $4}'); "
+   +"echo settings_n=$(magisk --sqlite 'SELECT count(*) FROM settings;' 2>/dev/null); "
+   +"echo sleek_allowed=$(magisk --sqlite \"SELECT policy FROM policies WHERE package_name='com.sleekmagisk.app';\" 2>/dev/null); "
+   +"echo battery=$(dumpsys battery 2>/dev/null | sed -n 's/.*level: //p' | head -1); "
+   +"echo boot_img=$(ls /sdcard/Download/*boot*.img /sdcard/Download/*init_boot*.img 2>/dev/null | head -1 | xargs -r basename); "
+   +"echo slot=$(getprop ro.boot.slot_suffix); echo fingerprint=$(getprop ro.build.fingerprint)",
+   o->{java.util.Map<String,String>m=parseSummary(o);
+    if("0".equals(m.get("uid"))){summaryCache=m;summaryAt=System.currentTimeMillis();setRootState(true,"Root: granted ✓");}
+    else if(m.containsKey("uid"))setRootState(false,"Root: not granted / not detected");
+    if(gen==showGen)applySummary();});}
+ String sum(String k){return summaryCache==null?"":summaryCache.getOrDefault(k,"");}
+ boolean sumKnown(){return summaryCache!=null&&"0".equals(sum("uid"));}
+ void setSum(String key,String text){TextView t=sumViews.get(key);if(t!=null)t.setText(text);}
+ void applySummary(){boolean known=sumKnown();
+  String mv=sum("magisk_v"),mV=sum("magisk_V");
+  setSum("detMagisk",known&&!mv.isEmpty()?mv+(mV.isEmpty()?"":" ("+mV+")"):"—");
+  setSum("reactorMagisk",known&&!mv.isEmpty()?"Magisk "+mv+" • Zygisk":"Magisk — • grant root in Magisk");
+  String zy=sum("zygisk");
+  setSum("detZygisk","1".equals(zy)?"● Enabled":"0".equals(zy)?"○ Disabled":"—");
+  TextView dz=sumViews.get("detZygisk");if(dz!=null)dz.setTextColor("1".equals(zy)?0xFFB9F73C:MUT);
+  setSum("rZygisk","1".equals(zy)?"On  ●":"0".equals(zy)?"Off":"—");
+  setSum("bZygiskLabel","1".equals(zy)?"Enabled":"0".equals(zy)?"Disabled":"Unknown — grant root");
+  if(zygiskSwitch!=null){zygiskUpdating=true;zygiskSwitch.setChecked("1".equals(zy));
+   zygiskSwitch.setEnabled("1".equals(zy)||"0".equals(zy));zygiskSwitch.setAlpha(zygiskSwitch.isEnabled()?1f:0.45f);zygiskUpdating=false;}
+  String tot=sum("mod_total"),en=sum("mod_enabled"),dis=sum("mod_disabled"),stg=sum("mod_staged");
+  setSum("detModules",known?en+" active":"—");
+  setSum("rModulesChip",known?tot+" Modules":"— Modules");
+  setSum("rowModSub",known?en+" active • "+dis+" disabled"+("0".equals(stg)?"":" • "+stg+" staged"):"Grant root to count modules");
+  setSum("rowModCount",known?tot:"—");
+  setSum("bModCount",known?en:"—");
+  setSum("bModSub",!known?"Grant root to count  ›":!"0".equals(stg)?stg+" staged for reboot  ›"
+   :!"0".equals(dis)?dis+" disabled  ›":"All enabled  ›");
+  String su=sum("su_allowed");
+  setSum("rowSuSub",known&&!su.isEmpty()?su+" apps granted":"Grant root to count grants");
+  setSum("bSuCount",known&&!su.isEmpty()?su:"—");
+  if(suIconsRow!=null){suIconsRow.removeAllViews();
+   String pkgs=sum("su_pkgs");int shown=0;
+   if(known&&!pkgs.isEmpty())for(String pkg:pkgs.split(",")){if(pkg.trim().isEmpty()||shown>=3)continue;shown++;
+    ImageView iv=new ImageView(this);try{iv.setImageDrawable(getPackageManager().getApplicationIcon(pkg.trim()));}
+    catch(Exception e){iv.setImageResource(android.R.drawable.sym_def_app_icon);}
+    GradientDrawable ring=new GradientDrawable();ring.setShape(GradientDrawable.OVAL);ring.setStroke(dp(2),0xFF22D3EE);iv.setBackground(ring);iv.setPadding(dp(3),dp(3),dp(3),dp(3));
+    LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(34),dp(34));if(shown>1)lp.setMargins(-dp(8),0,0,0);suIconsRow.addView(iv,lp);}
+   if(shown==0)suIconsRow.addView(tv(known?"No grants yet":"—",12,MUT,false));}
+  int lines=logLinesToday();
+  setSum("rowLogSub",lines+" lines • today");
+  setSum("bLogSub",lines+" lines • today");
+  String up=fmtUptime(SystemClock.elapsedRealtime());
+  setSum("opsUptime","Uptime "+up);
+  String pend=p.getString("pending_change","");boolean confirmNeeded=!pend.isEmpty()&&!bootId().equals(p.getString("pending_change_boot",""));
+  setSum("bBootTitle",confirmNeeded?"Confirm boot":"Boot OK");
+  setSum("bBootSub",confirmNeeded?"Tap to confirm in Modules":"Up "+up);
+  setSum("detKernel",known&&!sum("kernel").isEmpty()?sum("kernel"):System.getProperty("os.version","—"));
+  setSum("detSelinux",known&&!sum("selinux").isEmpty()?sum("selinux"):"—");
+  TextView dse=sumViews.get("detSelinux");if(dse!=null)dse.setTextColor("Permissive".equals(sum("selinux"))?WARNING:0xFF22D3EE);
+  long kb=0;try{kb=Long.parseLong(sum("mod_kb"));}catch(Exception ignored){}
+  setSum("bStorage",known?sizeLabel(kb)+" / modules":"— / modules");
+  int pct=-1;try{pct=Integer.parseInt(sum("data_pct"));}catch(Exception ignored){}
+  setSum("bStoragePct",pct>=0?pct+"% used":"—");
+  if(storageBarFill!=null&&pct>=0){final int fp=Math.max(0,Math.min(100,pct));
+   storageBarFill.post(()->{View parent=(View)storageBarFill.getParent();
+    if(parent!=null&&parent.getWidth()>0){LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(parent.getWidth()*fp/100,-1);storageBarFill.setLayoutParams(lp);}});}
+  // Ops timeline: real boot / module / crash state, never invented errors
+  if(confirmNeeded){setSum("t1Title","Change applied — confirm boot");setSum("t1Sub",pend);}
+  else if(mutationBlocked()){setSum("t1Title","Change staged");setSum("t1Sub",(pend.isEmpty()?"One change this boot":pend)+" • reboot to apply");}
+  else{setSum("t1Title","Boot clean");setSum("t1Sub","No pending changes • brick guard on");}
+  setSum("t1Time",bootClock());
+  setSum("t2Title",known?"Modules loaded":"Modules unknown");
+  setSum("t2Sub",known?tot+" modules • "+dis+" disabled":"Grant root to read /data/adb/modules");
+  setSum("t2Time",nowClock());
+  String lc=p.getString("last_crash","");
+  setSum("t3Title",lc.isEmpty()?"No crashes":"Crash recorded");
+  setSum("t3Sub",lc.isEmpty()?"None recorded by SleekGisk":"See Logs for the report");
+  setSum("t3Time",nowClock());
+  refreshConflictsCard();}
+ void refreshStatusTexts(){boolean ok=Boolean.TRUE.equals(rootGranted),no=Boolean.FALSE.equals(rootGranted);
+  boolean attention=!lastConflicts.isEmpty()
+   ||!p.getString("boot_watchdog","").isEmpty()
+   ||(!p.getString("pending_change","").isEmpty()&&!bootId().equals(p.getString("pending_change_boot","")));
+  TextView clear=sumViews.get("opsClear");
+  if(clear!=null){clear.setText(ok?(attention?"▲  ACTION NEEDED":"●  ALL CLEAR"):no?"✗  ROOT NOT GRANTED":"▲  CHECKING ROOT");
+   clear.setTextColor(ok?(attention?WARNING:0xFFB9F73C):no?DANGER:WARNING);}
+  if(preset()==P_REACTOR&&homeStatus!=null){
+   homeStatus.setText(ok?"Root is ready.":no?"Root needs a grant.":"Checking root…");
+   setSum("rSub",ok?(attention?lastConflicts.size()+" conflict(s) to look at  ●":"All systems optimal  ●")
+    :no?"Grant SleekGisk in Magisk, then reopen  ●":"One moment…  ●");
+   setSum("rRootOk",ok?"ROOT OK":no?"ROOT OFF":"ROOT …");}
+  else if(preset()==P_BENTO&&homeStatus!=null){
+   homeStatus.setText(ok?"● ROOT OK":no?"✗ ROOT OFF":"▲ CHECKING");
+   homeStatus.setTextColor(ok?0xFF2EE66B:no?DANGER:WARNING);
+   homeStatus.setBackground(roundBg(blend(BG,ok?SUCCESS:no?DANGER:WARNING,0.22f),999,alpha(ok?SUCCESS:no?DANGER:WARNING,0x88)));}
+  else if(homeStatus!=null&&!isConcept()){
+   homeStatus.setText(ok?"Root granted":no?"Root not granted":"Checking root…");homeStatus.setTextColor(TXT);}}
+ LinearLayout conceptCol(int pad){LinearLayout c=new LinearLayout(this);c.setOrientation(1);
+  c.setPadding(dp(pad),dp(10),dp(pad),dp(10));content.addView(c);return c;}
+
+ // ===== Home conflicts & suggestions (all presets, same data/actions) =====
+ java.util.List<Conflict> lastConflicts=new ArrayList<>();
+ java.util.Set<String> dismissedConflicts(){String d=p.getString("dismissed_conflicts","");
+  java.util.Set<String>out=new HashSet<>();if(!d.isEmpty())for(String x:d.split("\u0001"))out.add(x);return out;}
+ java.util.List<Conflict> currentConflicts(){
+  Map<String,String>sum=summaryCache==null?new HashMap<>():summaryCache;
+  if(summaryCache==null&&Boolean.FALSE.equals(rootGranted)){sum=new HashMap<>();sum.put("uid","denied");}
+  java.util.List<Conflict>all=detectConflicts(sum,p.getString("pending_change",""),mutState(),
+   p.getString("boot_watchdog",""),p.getString("last_crash",""),p.getString("last_change_module",""));
+  return visibleConflicts(all,dismissedConflicts());}
+ void refreshConflictsCard(){lastConflicts=currentConflicts();
+  int n=lastConflicts.size();int worst=0;for(Conflict c:lastConflicts)worst=Math.max(worst,c.sev);
+  boolean known=sumKnown();
+  setSum("confTitle",n>0?"Conflicts & suggestions":known?"All clear":"Conflicts & suggestions");
+  setSum("confSub",n>0?n+" thing"+(n==1?"":"s")+" to look at — tap for plain reasons + one-tap fixes"
+   :known?"No conflicts found in real module/root state — tap for brick-guard + recovery"
+   :Boolean.FALSE.equals(rootGranted)?"Root not granted — conflicts cannot be checked":"Checking root / module state…");
+  TextView badge=sumViews.get("confBadge");
+  if(badge!=null){badge.setText(n>0?String.valueOf(n):known?"✓":"?");
+   int col=n>0?(worst>=2?DANGER:WARNING):known?SUCCESS:MUT;
+   badge.setTextColor(col);badge.setBackground(roundBg(blend(BG,col,0.22f),999,alpha(col,0x88)));
+   badge.setContentDescription(n>0?n+" conflicts":known?"All clear":"Conflicts unknown");}
+  refreshStatusTexts();}
+ LinearLayout conflictsCard(){LinearLayout c;
+  if(preset()==P_OPS){c=new LinearLayout(this);c.setOrientation(1);c.setPadding(dp(16),dp(12),dp(16),dp(12));
+   c.setBackground(roundBg(CARD,14,0xFF22303A));}
+  else if(preset()==P_REACTOR){c=new LinearLayout(this);c.setOrientation(1);c.setPadding(dp(16),dp(12),dp(16),dp(12));
+   c.setBackground(roundBg(0xE614102A,20,alpha(ACC,0x55)));}
+  else if(preset()==P_BENTO){c=bentoTile(new int[]{0xFF2E2107,0xFF171106},0xFFFFC400);}
+  else{c=card();}
+  LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);
+  int iconCol=preset()==P_OPS?0xFFB9F73C:preset()==P_BENTO?0xFFFFC400:PINK;
+  row.addView(new IconView("shield",iconCol),new LinearLayout.LayoutParams(dp(30),dp(30)));
+  LinearLayout tx=new LinearLayout(this);tx.setOrientation(1);tx.setPadding(dp(12),0,0,0);
+  TextView title=sumTv("confTitle","Conflicts & suggestions",16,TXT,true);
+  if(preset()==P_OPS)title.setTypeface(Typeface.MONOSPACE);
+  tx.addView(title);tx.addView(sumTv("confSub","Checking…",13,MUT,false));
+  row.addView(tx,new LinearLayout.LayoutParams(0,-2,1));
+  TextView badge=sumTv("confBadge","?",14,MUT,true);badge.setGravity(Gravity.CENTER);
+  badge.setPadding(dp(10),dp(4),dp(10),dp(4));row.addView(badge);
+  row.addView(tv("  ›",18,MUT,false));c.addView(row);
+  c.setClickable(true);c.setContentDescription("Conflicts and suggestions");
+  c.setOnClickListener(v->showConflictsWindow());
+  if(isConcept()){LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);
+   lp.setMargins(0,dp(12),0,preset()==P_BENTO?dp(4):0);c.setLayoutParams(lp);}
+  return c;}
+ void showConflictsWindow(){refreshConflictsCard();
+  LinearLayout body=new LinearLayout(this);body.setOrientation(1);body.setPadding(dp(20),dp(8),dp(20),dp(8));
+  body.setBackgroundColor(BG);
+  if(lastConflicts.isEmpty()){
+   body.addView(tv(sumKnown()?"✓ All clear":"? Not checked yet",18,sumKnown()?SUCCESS:WARNING,true));
+   body.addView(tv(sumKnown()?"No conflicts in real module/root state: nothing staged or stacked, no confirm-boot pending, Zygisk matches its modules, storage OK."
+     :"Grant SleekGisk root in Magisk so conflicts can be checked for real. Unknown is never shown as all-clear.",14,MUT,false));
+  }else for(Conflict cf:lastConflicts){
+   LinearLayout item=new LinearLayout(this);item.setOrientation(1);item.setPadding(dp(14),dp(12),dp(14),dp(12));
+   item.setBackground(cardBg(16));
+   int col=cf.sev>=2?DANGER:cf.sev==1?WARNING:TEAL;
+   item.addView(tv((cf.sev>=2?"✗ ":cf.sev==1?"▲ ":"● ")+cf.title,15,col,true));
+   item.addView(tv(cf.reason,13,MUT,false));
+   LinearLayout btns=new LinearLayout(this);
+   Button act=btn(cf.actionLabel,true);act.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
+   Button dis=btn("Dismiss",false);LinearLayout.LayoutParams dl=new LinearLayout.LayoutParams(0,-2,1);dl.setMargins(dp(8),0,0,0);dis.setLayoutParams(dl);
+   btns.addView(act);btns.addView(dis);item.addView(btns);
+   LinearLayout.LayoutParams il=new LinearLayout.LayoutParams(-1,-2);il.setMargins(0,dp(6),0,dp(6));
+   body.addView(item,il);
+   act.setTag(cf);dis.setTag(cf);
+  }
+  body.addView(tv("🛡 No-brick modules, honest: no manager can make arbitrary root code safe. SleekGisk isolates every change (scan → snapshot → quarantine → one mutation per boot → confirm clean boot) so a bad module has one suspect and a way back. Bootloop: Magisk safe mode (Volume Down before boot animation; auto after 2 failed boots) disables all modules + Zygisk, then disable the last module here. Never factory reset for a module.",12,MUT,false));
+  ScrollView sv=new ScrollView(this);sv.addView(body);sv.setBackgroundColor(BG);
+  AlertDialog dlg=new AlertDialog.Builder(this)
+   .setTitle("Conflicts & suggestions"+(lastConflicts.isEmpty()?"":" ("+lastConflicts.size()+")"))
+   .setView(sv).setPositiveButton("Close",null).show();
+  // wire buttons after dialog exists so actions can dismiss it
+  for(int i=0;i<body.getChildCount();i++){View ch=body.getChildAt(i);
+   if(!(ch instanceof LinearLayout))continue;LinearLayout item=(LinearLayout)ch;
+   for(int j=0;j<item.getChildCount();j++){View v=item.getChildAt(j);
+    if(v instanceof LinearLayout){LinearLayout btns=(LinearLayout)v;
+     for(int k=0;k<btns.getChildCount();k++){View b=btns.getChildAt(k);
+      if(b instanceof Button&&b.getTag() instanceof Conflict){Conflict cf=(Conflict)b.getTag();
+       if(k==0)b.setOnClickListener(x->{dlg.dismiss();conflictAction(cf);});
+       else b.setOnClickListener(x->{java.util.Set<String>d=dismissedConflicts();d.add(cf.sig());
+        p.edit().putString("dismissed_conflicts",String.join("\u0001",d)).apply();
+        appendLog("EVENT","dismissed conflict "+cf.id);dlg.dismiss();refreshConflictsCard();
+        toast("Dismissed — it returns if the state changes. Locks/guards are unaffected.");});}}}}}}
+ void conflictAction(Conflict cf){
+  switch(cf.action){
+   case "confirm_boot":doConfirmCleanBoot(p.getString("pending_change",""),()->show("Home"));break;
+   case "disable_suspect":disableSuspect(p.getString("last_change_module",""),()->show("Home"));break;
+   case "zygisk_on":setZygiskFlow(true,()->show("Home"));break;
+   case "root":requestSu();loadSummary();toast("Checking root…");break;
+   case "logs":show("Logs");break;
+   case "superuser":show("Superuser");break;
+   case "device":show("Device");break;
+   default:show("Modules");}}
+ // Zygisk change = THE one boot mutation: guard probe, snapshot, write, verify.
+ void setZygiskFlow(boolean on,Runnable after){
+  guardCheckThen(null,()->confirmForce((on?"Enable":"Disable")+" Zygisk?",
+   "Snapshot first. This is THE one change for this boot: write Magisk's zygisk setting, verify it, reboot, confirm clean boot before any module change. "
+   +(on?"Modules with Zygisk code will load next boot.":"Zygisk modules will not load next boot."),
+   ()->run(SNAPSHOT+"; magisk --sqlite \"INSERT OR REPLACE INTO settings(key,value) VALUES('zygisk',"+(on?1:0)+");\" 2>/dev/null; echo zygisk=$(magisk --sqlite \"SELECT value FROM settings WHERE key='zygisk';\" 2>/dev/null)",
+    o->{java.util.Map<String,String>m=parseSummary(o);boolean ok=(on?"1":"0").equals(m.get("zygisk"))&&o.contains("__SLEEK_SNAPSHOT__");
+     if(ok){recordMutation("Zygisk "+(on?"enabled":"disabled")+" (applies after reboot)");
+      if(summaryCache!=null)summaryCache.put("zygisk",m.get("zygisk"));}
+     logEvent("Zygisk "+(on?"enabled":"disabled")+" (applies after reboot)");
+     toast(ok?"Zygisk "+(on?"on":"off")+" — reboot to apply":"Zygisk write did not verify");
+     applySummary();if(after!=null)after.run();})));}
+ void homeOps(){LinearLayout c=conceptCol(18);
+  LinearLayout head=new LinearLayout(this);head.setGravity(Gravity.CENTER_VERTICAL);
+  TextView over=mono("SLEEKGISK / OVERVIEW",11,0xFFB9F73C,true);over.setLetterSpacing(0.14f);
+  head.addView(over,new LinearLayout.LayoutParams(0,-2,1));head.addView(bellView());c.addView(head);
+  c.addView(tv("System Ops",30,TXT,true));
+  c.addView(tv("Root • Zygisk • Boot status",14,MUT,false));
+  LinearLayout clear=new LinearLayout(this);clear.setGravity(Gravity.CENTER_VERTICAL);
+  clear.setPadding(dp(14),dp(11),dp(14),dp(11));clear.setBackground(roundBg(CARD,12,0xFF22303A));
+  homeStatus=sumTv("opsClear","▲  CHECKING ROOT",13,0xFFB9F73C,true);homeStatus.setTypeface(Typeface.MONOSPACE);
+  clear.addView(homeStatus,new LinearLayout.LayoutParams(0,-2,1));
+  clear.addView(sumTv("opsUptime","Uptime "+fmtUptime(SystemClock.elapsedRealtime()),13,MUT,false));
+  LinearLayout.LayoutParams clp=new LinearLayout.LayoutParams(-1,-2);clp.setMargins(0,dp(16),0,dp(8));c.addView(clear,clp);
+  c.addView(conflictsCard());
+  c.addView(opsTimelineRow("t1",true));
+  c.addView(opsTimelineRow("t2",false));
+  c.addView(opsTimelineRow("t3",false));
+  LinearLayout det=new LinearLayout(this);det.setOrientation(1);det.setPadding(dp(16),dp(12),dp(16),dp(6));
+  det.setBackground(roundBg(CARD,14,0xFF22303A));
+  TextView dl=mono("DETAILS",11,MUT,true);dl.setLetterSpacing(0.16f);det.addView(dl);
+  det.addView(opsDetailRow("Magisk","detMagisk",null));
+  det.addView(opsDetailRow("Zygisk","detZygisk",null));
+  det.addView(opsDetailRow("Kernel","detKernel",null));
+  det.addView(opsDetailRow("SELinux","detSelinux",null));
+  det.addView(opsDetailRow("Modules","detModules","Modules"));
+  LinearLayout.LayoutParams dlp=new LinearLayout.LayoutParams(-1,-2);dlp.setMargins(0,dp(14),0,dp(16));c.addView(det,dlp);
+  Button flash=gate(btn("⇪  Flash ZIP",true),true,3);flash.setTextSize(17);flash.setMinHeight(dp(58));
+  flash.setOnClickListener(v->pickModuleZip());c.addView(flash);
+  TextView foot=mono("Module ZIP • scanned • staged disabled",11,MUT,false);foot.setGravity(Gravity.CENTER);
+  foot.setPadding(0,dp(8),0,0);c.addView(foot);
+  applySummary();loadSummary();}
+ LinearLayout opsTimelineRow(String key,boolean first){LinearLayout row=new LinearLayout(this);
+  row.setPadding(0,dp(10),0,0);
+  LinearLayout rail=new LinearLayout(this);rail.setOrientation(1);rail.setGravity(Gravity.CENTER_HORIZONTAL);
+  TextView dot=tv(first?"✓":"●",first?13:11,first?0xFF0A1400:0xFF22D3EE,true);dot.setGravity(Gravity.CENTER);
+  GradientDrawable dg=new GradientDrawable();dg.setShape(GradientDrawable.OVAL);
+  if(first){dg.setColor(0xFFB9F73C);}else{dg.setColor(0xFF0C2A33);dg.setStroke(dp(2),0xFF22D3EE);}
+  dot.setBackground(dg);rail.addView(dot,new LinearLayout.LayoutParams(dp(28),dp(28)));
+  View line=new View(this);GradientDrawable lg=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+   new int[]{0xFFB9F73C,0xFF22D3EE});line.setBackground(lg);
+  LinearLayout.LayoutParams llp=new LinearLayout.LayoutParams(dp(2),0,1);llp.setMargins(0,dp(4),0,0);rail.addView(line,llp);
+  row.addView(rail,new LinearLayout.LayoutParams(dp(34),-1));
+  LinearLayout tx=new LinearLayout(this);tx.setOrientation(1);tx.setPadding(dp(10),0,0,dp(16));
+  LinearLayout titleRow=new LinearLayout(this);titleRow.setGravity(Gravity.CENTER_VERTICAL);
+  titleRow.addView(sumTv(key+"Title","—",17,TXT,true),new LinearLayout.LayoutParams(0,-2,1));
+  TextView time=sumTv(key+"Time","--:--:--",13,0xFF22D3EE,false);time.setTypeface(Typeface.MONOSPACE);titleRow.addView(time);
+  tx.addView(titleRow);tx.addView(sumTv(key+"Sub","—",13,MUT,false));
+  row.addView(tx,new LinearLayout.LayoutParams(0,-2,1));return row;}
+ LinearLayout opsDetailRow(String label,String key,String dest){LinearLayout wrap=new LinearLayout(this);wrap.setOrientation(1);
+  LinearLayout r=new LinearLayout(this);r.setGravity(Gravity.CENTER_VERTICAL);r.setPadding(0,dp(11),0,dp(11));
+  r.addView(tv(label,15,TXT,false),new LinearLayout.LayoutParams(0,-2,1));
+  TextView val=sumTv(key,"—",14,label.equals("SELinux")?0xFF22D3EE:TXT,false);r.addView(val);
+  if(dest!=null){r.addView(tv("  ›",16,MUT,false));r.setClickable(true);r.setOnClickListener(v->show(dest));}
+  wrap.addView(r);View h=new View(this);h.setBackgroundColor(0xFF1C262C);wrap.addView(h,new LinearLayout.LayoutParams(-1,dp(1)));return wrap;}
+ void homeReactor(){LinearLayout c=conceptCol(20);
+  int hour=java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);
+  c.addView(tv(hour<12?"Good morning,":hour<18?"Good afternoon,":"Good evening,",15,MUT,false));
+  homeStatus=tv("Checking root…",30,TXT,true);c.addView(homeStatus);
+  c.addView(sumTv("rSub","One moment…  ●",14,MUT,false));
+  FrameLayout ringBox=new FrameLayout(this);
+  RingView ring=new RingView(this);animViews.add(ring);ringBox.addView(ring,new FrameLayout.LayoutParams(-1,-1));
+  LinearLayout center=new LinearLayout(this);center.setOrientation(1);center.setGravity(Gravity.CENTER);
+  center.addView(new IconView("shield",0xFFFF7AC6),new LinearLayout.LayoutParams(dp(38),dp(38)));
+  center.addView(sumTv("rRootOk","ROOT …",30,TXT,true));
+  center.addView(sumTv("reactorMagisk","Magisk — • Zygisk",14,MUT,false));
+  ringBox.addView(center,new FrameLayout.LayoutParams(-1,-1));
+  LinearLayout zyChip=new LinearLayout(this);zyChip.setGravity(Gravity.CENTER_VERTICAL);
+  zyChip.setPadding(dp(12),dp(8),dp(14),dp(8));zyChip.setBackground(roundBg(0xCC14102A,14,alpha(ACC,0x66)));
+  zyChip.addView(new IconView("bolt",0xFF22D3EE),new LinearLayout.LayoutParams(dp(22),dp(22)));
+  LinearLayout zyTx=new LinearLayout(this);zyTx.setOrientation(1);zyTx.setPadding(dp(8),0,0,0);
+  zyTx.addView(tv("Zygisk",14,TXT,true));zyTx.addView(sumTv("rZygisk","—",13,MUT,false));zyChip.addView(zyTx);
+  zyChip.setClickable(true);zyChip.setOnClickListener(v->toast("Zygisk is "+("1".equals(sum("zygisk"))?"on": "0".equals(sum("zygisk"))?"off":"unknown — grant root")+". Change it in Bento Vault or Magisk settings; applies after reboot."));
+  ringBox.addView(zyChip,new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.START));
+  LinearLayout modChip=new LinearLayout(this);modChip.setGravity(Gravity.CENTER_VERTICAL);
+  modChip.setPadding(dp(12),dp(9),dp(14),dp(9));modChip.setBackground(roundBg(0xCC14102A,14,alpha(ACC,0x66)));
+  modChip.addView(new IconView("layers",TXT),new LinearLayout.LayoutParams(dp(20),dp(20)));
+  TextView mc=sumTv("rModulesChip","— Modules",14,TXT,true);mc.setPadding(dp(8),0,0,0);modChip.addView(mc);
+  modChip.setClickable(true);modChip.setOnClickListener(v->show("Modules"));
+  FrameLayout.LayoutParams mcp=new FrameLayout.LayoutParams(-2,-2,Gravity.CENTER_VERTICAL|Gravity.END);
+  mcp.setMargins(0,0,0,dp(70));ringBox.addView(modChip,mcp);
+  c.addView(ringBox,new LinearLayout.LayoutParams(-1,dp(348)));
+  LinearLayout sheet=new LinearLayout(this);sheet.setOrientation(1);sheet.setPadding(dp(16),dp(6),dp(16),dp(6));
+  sheet.setBackground(roundBg(0xE614102A,20,alpha(ACC,0x55)));
+  sheet.addView(reactorRow("grid",0xFFFF7AC6,"Modules","rowModSub","Modules",true));
+  sheet.addView(reactorRow("shield",0xFFA78BFA,"Superuser","rowSuSub","Superuser",false));
+  sheet.addView(reactorRow("doc",0xFF7DD3FC,"Logs","rowLogSub","Logs",false));
+  c.addView(sheet);
+  c.addView(conflictsCard());
+  Button inst=gate(btn("⊕  Install Module",true),true,4);inst.setTextSize(16);inst.setMinHeight(dp(56));
+  LinearLayout.LayoutParams ilp=new LinearLayout.LayoutParams(-1,-2);ilp.setMargins(0,dp(14),0,0);inst.setLayoutParams(ilp);
+  inst.setOnClickListener(v->pickModuleZip());c.addView(inst);
+  applySummary();loadSummary();startFade();}
+ LinearLayout reactorRow(String kind,int col,String title,String subKey,String dest,boolean badge){
+  LinearLayout wrap=new LinearLayout(this);wrap.setOrientation(1);
+  LinearLayout r=new LinearLayout(this);r.setGravity(Gravity.CENTER_VERTICAL);r.setPadding(0,dp(12),0,dp(12));
+  FrameLayout icBox=new FrameLayout(this);icBox.setBackground(roundBg(blend(BG,col,0.25f),12,alpha(col,0x55)));
+  icBox.addView(new IconView(kind,col),new FrameLayout.LayoutParams(dp(24),dp(24),Gravity.CENTER));
+  r.addView(icBox,new LinearLayout.LayoutParams(dp(44),dp(44)));
+  LinearLayout tx=new LinearLayout(this);tx.setOrientation(1);tx.setPadding(dp(14),0,0,0);
+  tx.addView(tv(title,16,TXT,true));tx.addView(sumTv(subKey,"—",13,MUT,false));
+  r.addView(tx,new LinearLayout.LayoutParams(0,-2,1));
+  r.addView(tv("›",20,MUT,false));
+  if(badge){TextView b=sumTv("rowModCount","—",13,TXT,true);b.setGravity(Gravity.CENTER);
+   b.setBackground(roundBg(0xFF241B45,10,0));LinearLayout.LayoutParams bl=new LinearLayout.LayoutParams(dp(34),dp(28));
+   bl.setMargins(dp(8),0,0,0);r.addView(b,bl);}
+  r.setClickable(true);r.setOnClickListener(v->show(dest));wrap.addView(r);
+  View h=new View(this);h.setBackgroundColor(alpha(MUT,0x2E));wrap.addView(h,new LinearLayout.LayoutParams(-1,dp(1)));return wrap;}
+ LinearLayout bentoTile(int[] cols,int border){LinearLayout t=new LinearLayout(this);t.setOrientation(1);
+  t.setPadding(dp(16),dp(14),dp(16),dp(14));t.setBackground(gradRound(cols,20,border));return t;}
+ void homeBento(){LinearLayout c=conceptCol(18);
+  c.addView(tv("Summary",14,MUT,false));
+  LinearLayout head=new LinearLayout(this);head.setGravity(Gravity.CENTER_VERTICAL);
+  head.addView(tv("Your root, organized.",23,TXT,true),new LinearLayout.LayoutParams(0,-2,1));
+  homeStatus=tv("▲ CHECKING",12,WARNING,true);homeStatus.setPadding(dp(12),dp(6),dp(12),dp(6));
+  homeStatus.setBackground(roundBg(blend(BG,WARNING,0.22f),999,alpha(WARNING,0x88)));head.addView(homeStatus);c.addView(head);
+  LinearLayout segWrap=bentoSegmented("Home");segWrap.setPadding(0,dp(10),0,dp(4));c.addView(segWrap);
+  c.addView(conflictsCard());
+  // Row 1: Modules (wide) + Superuser
+  LinearLayout row1=new LinearLayout(this);
+  LinearLayout mod=bentoTile(new int[]{0xFF2A1454,0xFF120A2E},0xFF8B5CF6);
+  mod.addView(new IconView("cube",0xFFA78BFA),new LinearLayout.LayoutParams(dp(40),dp(40)));
+  mod.addView(tv("Modules",20,TXT,true));
+  LinearLayout modMid=new LinearLayout(this);modMid.setGravity(Gravity.BOTTOM);
+  LinearLayout modTx=new LinearLayout(this);modTx.setOrientation(1);
+  modTx.addView(sumTv("bModCount","—",30,TXT,true));modTx.addView(tv("active",13,MUT,false));
+  modMid.addView(modTx);modMid.addView(new SparkView(0xFFA78BFA,3,false),new LinearLayout.LayoutParams(0,dp(36),1));
+  mod.addView(modMid);mod.addView(sumTv("bModSub","—",13,TXT,false));
+  mod.setClickable(true);mod.setOnClickListener(v->show("Modules"));
+  row1.addView(mod,new LinearLayout.LayoutParams(0,dp(206),1.35f));
+  LinearLayout su=bentoTile(new int[]{0xFF06333A,0xFF081826},0xFF22D3EE);
+  su.addView(new IconView("shield",0xFF22D3EE),new LinearLayout.LayoutParams(dp(40),dp(40)));
+  su.addView(tv("Superuser",17,TXT,true));su.addView(sumTv("bSuCount","—",28,TXT,true));
+  su.addView(tv("apps granted",13,MUT,false));
+  suIconsRow=new LinearLayout(this);suIconsRow.setPadding(0,dp(8),0,0);su.addView(suIconsRow);
+  su.setClickable(true);su.setOnClickListener(v->show("Superuser"));
+  LinearLayout.LayoutParams sup=new LinearLayout.LayoutParams(0,dp(206),1f);sup.setMargins(dp(12),0,0,0);row1.addView(su,sup);
+  LinearLayout.LayoutParams r1p=new LinearLayout.LayoutParams(-1,-2);r1p.setMargins(0,dp(10),0,0);c.addView(row1,r1p);
+  // Row 2: Logs + Install
+  LinearLayout row2=new LinearLayout(this);
+  LinearLayout logs=bentoTile(new int[]{0xFF2E2107,0xFF171106},0xFFFFC400);
+  logs.addView(new IconView("doc",0xFFFFC400),new LinearLayout.LayoutParams(dp(36),dp(36)));
+  logs.addView(tv("Logs",18,TXT,true));logs.addView(sumTv("bLogSub","— lines • today",13,MUT,false));
+  logs.addView(new SparkView(0xFFFFC400,7,false),new LinearLayout.LayoutParams(-1,dp(34)));
+  logs.setClickable(true);logs.setOnClickListener(v->show("Logs"));
+  row2.addView(logs,new LinearLayout.LayoutParams(0,dp(168),1f));
+  LinearLayout inst=bentoTile(new int[]{0xFFEC4899,0xFF7C3AED},0xFFFF7AC6);
+  LinearLayout instTop=new LinearLayout(this);instTop.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));
+  instTop.addView(new IconView("plus",Color.WHITE),new LinearLayout.LayoutParams(dp(34),dp(34)));inst.addView(instTop);
+  inst.addView(tv("Install",24,TXT,true));
+  LinearLayout instSub=new LinearLayout(this);instSub.setGravity(Gravity.CENTER_VERTICAL);
+  instSub.addView(tv("Add a module ZIP",13,Color.WHITE,false),new LinearLayout.LayoutParams(0,-2,1));
+  instSub.addView(tv("→",18,Color.WHITE,true));inst.addView(instSub);
+  inst.setClickable(true);inst.setOnClickListener(v->{if(Boolean.TRUE.equals(rootGranted))pickModuleZip();
+   else toast("Grant SleekGisk root in Magisk first — installs need root.");});
+  LinearLayout.LayoutParams inp=new LinearLayout.LayoutParams(0,dp(168),1.15f);inp.setMargins(dp(12),0,0,0);row2.addView(inst,inp);
+  LinearLayout.LayoutParams r2p=new LinearLayout.LayoutParams(-1,-2);r2p.setMargins(0,dp(12),0,0);c.addView(row2,r2p);
+  // Row 3: Boot + Zygisk toggle (real Magisk settings write, verified)
+  LinearLayout row3=new LinearLayout(this);
+  LinearLayout boot=bentoTile(new int[]{0xFF06351F,0xFF071A12},0xFF2EE66B);
+  LinearLayout bootTop=new LinearLayout(this);bootTop.setGravity(Gravity.CENTER_VERTICAL);
+  bootTop.addView(sumTv("bBootTitle","Boot OK",18,TXT,true),new LinearLayout.LayoutParams(0,-2,1));
+  bootTop.addView(new IconView("check",0xFF2EE66B),new LinearLayout.LayoutParams(dp(30),dp(30)));boot.addView(bootTop);
+  boot.addView(sumTv("bBootSub","Up —",13,MUT,false));
+  boot.addView(new SparkView(0xFF2EE66B,11,true),new LinearLayout.LayoutParams(-1,dp(36)));
+  boot.setClickable(true);boot.setOnClickListener(v->show(p.getString("pending_change","").isEmpty()?"Logs":"Modules"));
+  row3.addView(boot,new LinearLayout.LayoutParams(0,dp(148),1.2f));
+  LinearLayout zy=bentoTile(new int[]{0xFF10182E,0xFF0A0F1E},alpha(ACC,0x77));
+  LinearLayout zyTop=new LinearLayout(this);zyTop.setGravity(Gravity.CENTER_VERTICAL);
+  zyTop.addView(new IconView("chip",0xFF7DD3FC),new LinearLayout.LayoutParams(dp(32),dp(32)));
+  TextView zyT=tv("Zygisk",18,TXT,true);zyT.setPadding(dp(10),0,0,0);zyTop.addView(zyT);zy.addView(zyTop);
+  LinearLayout zyRow=new LinearLayout(this);zyRow.setGravity(Gravity.CENTER_VERTICAL);zyRow.setPadding(0,dp(16),0,0);
+  zyRow.addView(sumTv("bZygiskLabel","Unknown",13,MUT,false),new LinearLayout.LayoutParams(0,-2,1));
+  zygiskSwitch=new Switch(this);styleSwitch(zygiskSwitch);zygiskSwitch.setContentDescription("Zygisk enabled");
+  zygiskSwitch.setOnCheckedChangeListener((v,chk)->{if(zygiskUpdating)return;
+   zygiskUpdating=true;zygiskSwitch.setChecked(!chk);zygiskUpdating=false;
+   setZygiskFlow(chk,null);});
+  zyRow.addView(zygiskSwitch);zy.addView(zyRow);
+  LinearLayout.LayoutParams zyp=new LinearLayout.LayoutParams(0,dp(148),1f);zyp.setMargins(dp(12),0,0,0);row3.addView(zy,zyp);
+  LinearLayout.LayoutParams r3p=new LinearLayout.LayoutParams(-1,-2);r3p.setMargins(0,dp(12),0,0);c.addView(row3,r3p);
+  // Storage aurora tile
+  LinearLayout st=bentoTile(new int[]{0xFF1B1040,0xFF06333A},0xFF8B5CF6);
+  LinearLayout stTop=new LinearLayout(this);stTop.setGravity(Gravity.CENTER_VERTICAL);
+  stTop.addView(new IconView("bolt",0xFFA78BFA),new LinearLayout.LayoutParams(dp(30),dp(30)));
+  TextView stT=tv("Storage",18,TXT,true);stT.setPadding(dp(10),0,0,0);stTop.addView(stT);st.addView(stTop);
+  st.addView(sumTv("bStorage","— / modules",14,MUT,false));
+  LinearLayout barRow=new LinearLayout(this);barRow.setGravity(Gravity.CENTER_VERTICAL);barRow.setPadding(0,dp(12),0,0);
+  FrameLayout track=new FrameLayout(this);track.setBackground(roundBg(0xFF2A3350,999,0));
+  storageBarFill=new View(this);storageBarFill.setBackground(gradRound(new int[]{0xFF22D3EE,0xFFFF4FD8},999,0));
+  track.addView(storageBarFill,new FrameLayout.LayoutParams(0,-1));
+  barRow.addView(track,new LinearLayout.LayoutParams(0,dp(7),1));
+  TextView pct=sumTv("bStoragePct","—",13,MUT,false);pct.setPadding(dp(12),0,0,0);barRow.addView(pct);
+  st.addView(barRow);
+  LinearLayout.LayoutParams stp=new LinearLayout.LayoutParams(-1,-2);stp.setMargins(0,dp(12),0,0);c.addView(st,stp);
+  applySummary();loadSummary();}
+ // --- Background animation customize: style + speed + intensity + off, live ---
+ LinearLayout bgAnimControls(String screen){LinearLayout c=new LinearLayout(this);c.setOrientation(1);
+  String[] styles={"Preset default","Scanline","Reactor ring","Aurora","Grid","Off"};
+  int[][] cols={{0xFFB9F73C,0xFFFF4FD8},{0xFFB9F73C,0xFF22D3EE},{0xFFFF4FD8,0xFF7C3AED},{0xFF8B5CF6,0xFF22D3EE},{0xFF22D3EE,0xFF3B82F6},{0xFF555555,0xFF222222}};
+  for(int i=0;i<styles.length;i++){final int idx=i;
+   c.addView(previewRow(styles[i],p.getInt("bg_style",0)==i,cols[i],
+    ()->{p.edit().putInt("bg_style",idx).apply();if(bgView!=null)bgView.invalidate();startFade();rebuildPreservingScroll(screen);}));}
+  c.addView(sliderRow("Animation speed",25,200,p.getInt("bg_speed",100),"%",
+   v->{p.edit().putInt("bg_speed",v).apply();},()->startFade()));
+  c.addView(sliderRow("Animation intensity",0,100,p.getInt("bg_intensity",70),"%",
+   v->{p.edit().putInt("bg_intensity",v).apply();if(bgView!=null)bgView.invalidate();},null));
+  LinearLayout tg=descToggle("Animate background","Off = still background. Reduce motion also stops it.","bg_anim_on",true);
+  ((Switch)((LinearLayout)tg.getChildAt(0)).getChildAt(1)).setOnCheckedChangeListener((v,chk)->{
+   p.edit().putBoolean("bg_anim_on",chk).apply();startFade();if(bgView!=null)bgView.invalidate();});
+  c.addView(tg);return c;}
+ LinearLayout sliderRow(String label,int min,int max,int val,String unit,java.util.function.IntConsumer onChange,Runnable onDone){
+  LinearLayout wrap=new LinearLayout(this);wrap.setOrientation(1);wrap.setPadding(0,dp(11),0,dp(11));
+  LinearLayout head=new LinearLayout(this);head.addView(tv(label,15,TXT,false),new LinearLayout.LayoutParams(0,-2,1));
+  TextView valTv=tv(val+unit,14,ACC,true);head.addView(valTv);wrap.addView(head);
+  SeekBar sb=new SeekBar(this);sb.setMax(max-min);sb.setProgress(val-min);sb.setContentDescription(label);
+  try{sb.setProgressTintList(android.content.res.ColorStateList.valueOf(ACC));
+   sb.setThumbTintList(android.content.res.ColorStateList.valueOf(ACC));}catch(Exception ignored){}
+  sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+   public void onProgressChanged(SeekBar s,int prog,boolean fromUser){int v=min+prog;valTv.setText(v+unit);onChange.accept(v);}
+   public void onStartTrackingTouch(SeekBar s){}
+   public void onStopTrackingTouch(SeekBar s){if(onDone!=null)onDone.run();}});
+  wrap.addView(sb);wrap.addView(hairline());return wrap;}
+ void bgAnimCard(String screen){LinearLayout c=settingCard("Background animation",
+   "Behind the whole screen, smooth constant loop. Applies live — watch it change.");
+  c.addView(bgAnimControls(screen));}
  interface Act{void go();}
  void confirm(String title,String msg,Act a){if(!p.getBoolean("confirm",true)){a.go();return;}confirmForce(title,msg,a);}
  // Module mutations / reboot / rescue ALWAYS confirm, even if general confirms are off.
