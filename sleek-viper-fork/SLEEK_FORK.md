@@ -34,3 +34,26 @@ Local Gradle daemon cannot connect in this cell; VPS build is the route.
   wrong-family guess made every toggle a silent no-op.
 - Global mode default on, visible Master switch, driver-not-detected
   banner, transport initialized in Service.onCreate.
+
+## 2.1.2-sleek.3 (2123) — toggles/EQ/boost + module brick review
+- Root cause: transport vs effect-type conflated. RE-AIDL HAL without
+  viper.control binder dispatched every toggle to a nonexistent service.
+  Now: binder transport only if viper.control exists; AIDL type UUID
+  if HAL advertises it; fallback to other UUID on create failure;
+  fresh re-probe on every dispatch (no stale lazy cache); setParam
+  creates+enables global effect before dispatch; reopen with master
+  persisted ON re-applies full state; global mode default true in
+  service before config loads.
+- EQ tuner already existed (10/15/25/31-band, +-12 dB, presets);
+  kept. Volume: output + L/R gain range 2x(+6dB) -> 4x(+12dB);
+  one-tap Boost 0/+6/+10/+12 dB in Master Limiter (limiter -> 0dB).
+  Start low: +12 can clip/hurt; driver may clamp internally.
+- Brick review: app APK cannot brick. Risk is the audio module:
+  wrong family (RE vs RE-AIDL), mixing both, or HAL/SELinux mismatch
+  can bootloop/crash audio. Recoverable: Magisk safe mode / disable
+  module, one module per boot (SleekGisk guard), never mix families.
+  No module zip in workspace to audit scripts directly.
+- Built on VPS (SDK 37.1/JDK 25), same signer, installs-over sleek.2.
+  Not device-tested yet: Master on, EQ on, drag a band / tap +6 dB
+  Boost, confirm audible change. If driver banner shows, flash the
+  matching module family first and reboot.

@@ -32,35 +32,32 @@ object DriverProbe {
         }.getOrDefault(emptySet())
 
     /**
-     * true = AIDL transport, false = legacy HIDL effect transport.
-     * Reality first (control service, then advertised UUIDs); the old
-     * SDK/HAL heuristic only when no driver is present at all, so the
-     * module-matching guidance still names the right module family.
+     * sleek.3: transport and effect type are DIFFERENT questions and
+     * conflating them made every toggle a silent no-op on RE-AIDL
+     * installs without the viper.control binder: params were dispatched
+     * to a service that does not exist instead of to the AudioEffect
+     * the HAL actually advertises.
+     *
+     * - Control transport (binder) only when viper.control exists.
+     * - AIDL effect type UUID when the HAL advertises it (or control
+     *   service exists); otherwise legacy type UUID.
+     * - Module guidance family falls back to the HAL heuristic only
+     *   when no driver is present at all.
      */
-    fun useAidlTransport(): Boolean {
-        if (controlServicePresent()) {
-            FileLogger.i("DriverProbe", "viper.control present -> AIDL transport")
-            return true
-        }
+    fun useControlTransport(): Boolean = controlServicePresent()
+
+    fun useAidlTypeUuid(): Boolean {
+        if (controlServicePresent()) return true
         val uuids = advertisedEffectUuids()
+        val aidl = ViperEffect.EFFECT_TYPE_UUID_AIDL.toString() in uuids
         val legacy = ViperEffect.EFFECT_TYPE_UUID.toString() in uuids ||
             ViperEffect.EFFECT_UUID.toString() in uuids
-        val aidl = ViperEffect.EFFECT_TYPE_UUID_AIDL.toString() in uuids
-        when {
-            legacy && !aidl -> {
-                FileLogger.i("DriverProbe", "legacy ViPER effect advertised -> legacy transport")
-                return false
-            }
-            aidl && !legacy -> {
-                FileLogger.i("DriverProbe", "AIDL ViPER effect advertised, no control service -> AIDL transport")
-                return true
-            }
-            legacy && aidl -> {
-                FileLogger.w("DriverProbe", "both ViPER families advertised; preferring legacy (no control service)")
-                return false
-            }
-        }
-        FileLogger.w("DriverProbe", "no ViPER driver detected; falling back to HAL heuristic")
+        return aidl && !legacy
+    }
+
+    /** For module-matching guidance / settings label only. */
+    fun guidanceAidlFamily(): Boolean {
+        if (driverPresent()) return useAidlTypeUuid() || controlServicePresent()
         if (Build.VERSION.SDK_INT < 35) return false
         return runCatching {
             val services =
@@ -71,6 +68,9 @@ object DriverProbe {
             "android.hardware.audio.effect.IFactory/default" in services.orEmpty()
         }.getOrDefault(false)
     }
+
+    @Deprecated("Use useControlTransport/useAidlTypeUuid", ReplaceWith("useControlTransport()"))
+    fun useAidlTransport(): Boolean = useControlTransport()
 
     fun driverPresent(): Boolean =
         controlServicePresent() ||

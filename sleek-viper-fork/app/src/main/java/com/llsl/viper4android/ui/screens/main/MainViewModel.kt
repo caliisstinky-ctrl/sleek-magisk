@@ -191,6 +191,9 @@ class MainViewModel
                     viperService = localBinder.service
                     serviceBound = true
                     viperService?.setStateProvider { uiState.value }
+                    // Reopen with master persisted ON must re-apply:
+                    // otherwise toggles dispatched to no live effect.
+                    if (uiState.value.masterEnable) dispatchFullState()
                     queryDriverStatus()
                 }
 

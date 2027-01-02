@@ -82,7 +82,7 @@ class ViperService : LifecycleService() {
     private val effectRegistry = EffectRegistry()
     private lateinit var transport: ViperTransport
     private var useAidlTypeUuid: Boolean = true
-    private var globalMode: Boolean = false
+    private var globalMode: Boolean = true
     private var audioOutputDetector: AudioOutputDetector? = null
     private var sessionMonitor: AudioSessionMonitor? = null
     private var stateProvider: (() -> EffectState)? = null
@@ -173,12 +173,24 @@ class ViperService : LifecycleService() {
 
     private var configLoaded = false
 
+    private var useControlTransport: Boolean? = null
+
     private fun ensureTransport() {
-        if (::transport.isInitialized) return
-        useAidlTypeUuid = repository.aidlMode
+        // Re-probe every dispatch: module flashed + reboot while the
+        // process lived used to leave a stale transport forever.
+        val control = com.llsl.viper4android.viper.DriverProbe.useControlTransport()
+        val aidlType = com.llsl.viper4android.viper.DriverProbe.useAidlTypeUuid()
+        if (::transport.isInitialized && useControlTransport == control && useAidlTypeUuid == aidlType) return
+        if (::transport.isInitialized) {
+            FileLogger.w("Service", "Driver changed control=$control aidlType=$aidlType; rebuilding transport")
+            effectRegistry.releaseGlobal()
+            releaseAllSessions()
+        }
+        useControlTransport = control
+        useAidlTypeUuid = aidlType
         effectRegistry.aidlTypeUuid = useAidlTypeUuid
         transport =
-            if (useAidlTypeUuid) {
+            if (control) {
                 AidlTransport()
             } else {
                 HidlTransport(
@@ -186,7 +198,7 @@ class ViperService : LifecycleService() {
                     activeEffect = { effectRegistry.activeEffect() },
                 )
             }.also { installBulkSideChannels(it) }
-        FileLogger.i("Service", "Transport ready: aidl=$useAidlTypeUuid global=$globalMode")
+        FileLogger.i("Service", "Transport ready: control=$control aidlType=$aidlType global=$globalMode")
     }
 
     private suspend fun ensureConfigLoaded() {
@@ -443,13 +455,25 @@ class ViperService : LifecycleService() {
         value: ParamValue,
     ) {
         ensureTransport()
+        // A toggle must never dispatch into an empty effect list:
+        // in global mode create + enable the global effect first.
+        if (masterEnabled && globalMode) {
+            effectRegistry.ensureGlobal()?.enabled = true
+        }
         transport.set(param, value)
     }
 
     fun dispatchFullState(state: EffectState) {
         ensureTransport()
         lastUiState = state
-        applyState(state, masterEnabled)
+        if (!configLoaded) {
+            lifecycleScope.launch {
+                ensureConfigLoaded()
+                applyState(state, state.masterEnable)
+            }
+            return
+        }
+        applyState(state, state.masterEnable)
     }
 
     fun parseVdc(file: File): Pair<List<FloatArray>, List<FloatArray>>? {

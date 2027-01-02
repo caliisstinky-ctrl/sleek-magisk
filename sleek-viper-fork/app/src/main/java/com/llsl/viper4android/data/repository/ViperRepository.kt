@@ -106,7 +106,10 @@ class ViperRepository
 
         // Detected from the installed driver, not the Android version:
         // guessing AIDL on a legacy-module phone made every toggle a no-op.
-        val aidlMode: Boolean by lazy { com.llsl.viper4android.viper.DriverProbe.useAidlTransport() }
+        // Fresh probe every read: a lazy cache went stale when the
+        // module was flashed/rebooted while this process lived.
+        val aidlMode: Boolean
+            get() = com.llsl.viper4android.viper.DriverProbe.guidanceAidlFamily()
 
         suspend fun setBooleanPreference(
             key: String,
