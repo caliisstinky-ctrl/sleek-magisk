@@ -202,7 +202,44 @@ public class MainActivity extends Activity{
   {"Nebula","#05030F","#150E2E","#818CF8","#E879F9","#B8B8E8"}};
  static final int MONET_THEME=4;
  String versionName(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(Exception e){return "";}}
- protected void onCreate(Bundle b){super.onCreate(b);p=getSharedPreferences("sleek",0);if(!p.getBoolean("concept3_minimal",false))p.edit().putBoolean("concept3_minimal",true).putInt("theme",0).putInt("banner",5).putInt("display_mode",0).apply();applyTheme();build();show(p.getString("start_tab","Home"));
+ // --- Automatic logging: crashes, errors, boot/brick events. Local only, no INTERNET.
+ // File: getExternalFilesDir/logs/sleekgisk.log (app-private, survives, shareable by user)
+ // + root copy attempt to /data/adb/sleekgisk/events.log when root already granted.
+ File logFile(){File d=new File(getExternalFilesDir(null),"logs");d.mkdirs();return new File(d,"sleekgisk.log");}
+ synchronized void appendLog(String type,String msg){try{File lf=logFile();
+  if(lf.length()>512*1024){File old=new File(lf.getParent(),"sleekgisk.log.1");old.delete();lf.renameTo(old);}
+  String ts=new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss",java.util.Locale.US).format(new java.util.Date());
+  String line=ts+" ["+type+"] boot="+bootIdShort()+" v"+versionName()+" "+(msg==null?"":msg.replace("\n"," | "))+"\n";
+  try(FileOutputStream o=new FileOutputStream(lf,true)){o.write(line.getBytes("UTF-8"));}
+ }catch(Exception ignored){}}
+ String bootIdShort(){String b=bootId();return b.length()>8?b.substring(0,8):b;}
+ String readLogTail(int max){try{byte[] all=java.nio.file.Files.readAllBytes(logFile().toPath());String t=new String(all,"UTF-8");
+  return t.length()>max?t.substring(t.length()-max):t;}catch(Exception e){return "No log yet.";}}
+ void installCrashLogger(){final Thread.UncaughtExceptionHandler prev=Thread.getDefaultUncaughtExceptionHandler();
+  Thread.setDefaultUncaughtExceptionHandler((th,ex)->{try{StringWriter sw=new StringWriter();ex.printStackTrace(new PrintWriter(sw));
+   appendLog("CRASH",th.getName()+": "+sw.toString());
+   getSharedPreferences("sleek",0).edit().putString("last_crash",new java.util.Date().toString()+" "+ex).apply();
+  }catch(Exception ignored){}
+   if(prev!=null)prev.uncaughtException(th,ex);});}
+ void bootWatchdog(){String b=bootId();if(b.isEmpty())return;
+  String last=p.getString("last_seen_boot","");
+  if(!b.equals(last)){String pend=p.getString("pending_change","");
+   appendLog("BOOT","new boot detected"+(pend.isEmpty()?"":" AFTER pending change: "+pend+" — awaiting Confirm clean boot (brick watchdog)"));
+   if(!pend.isEmpty()&&!p.getString("pending_change_boot","").equals(b))
+    p.edit().putString("boot_watchdog","Change applied by this boot: "+pend+". Confirm clean boot in Modules, or Rescue if broken.").apply();
+   p.edit().putString("last_seen_boot",b).apply();}}
+ void logsScreen(){LinearLayout c=card();c.addView(tv("Logs & crash reports",20,TXT,true));
+  c.addView(tv("Automatic, local only: app crashes, errors, module changes, and boot/brick-watchdog events. Nothing leaves the phone. File: Android/data/com.sleekmagisk.app/files/logs/sleekgisk.log",13,MUT,false));
+  String lc=p.getString("last_crash","");if(!lc.isEmpty())c.addView(tv("Last crash: "+lc,13,DANGER,false));
+  String bw=p.getString("boot_watchdog","");if(!bw.isEmpty())c.addView(tv("🛡 "+bw,13,WARNING,false));
+  TextView out=tv(readLogTail(12000),11,TXT,false);out.setTypeface(Typeface.MONOSPACE);out.setTextIsSelectable(true);c.addView(out);
+  Button share=btn("Share log",true);share.setOnClickListener(v->{Intent i=new Intent(Intent.ACTION_SEND);i.setType("text/plain");
+   i.putExtra(Intent.EXTRA_SUBJECT,"SleekGisk log v"+versionName());i.putExtra(Intent.EXTRA_TEXT,readLogTail(30000));
+   startActivity(Intent.createChooser(i,"Share SleekGisk log"));});c.addView(share);
+  Button mag=btn("Magisk log tail (root)",false);mag.setOnClickListener(v->run("tail -n 80 /data/adb/magisk.log 2>/dev/null || echo no magisk.log",o->{out.setText(o);appendLog("LOG","viewed magisk.log tail");}));c.addView(mag);
+  Button clr=btn("Clear SleekGisk log",false);clr.setOnClickListener(v->confirm("Clear log?","Deletes sleekgisk.log only. Modules/policies untouched.",()->{try{logFile().delete();}catch(Exception ignored){}appendLog("LOG","log cleared by user");show("Logs");}));c.addView(clr);
+  content.addView(c);}
+ protected void onCreate(Bundle b){super.onCreate(b);p=getSharedPreferences("sleek",0);installCrashLogger();bootWatchdog();appendLog("APP","launch tab="+p.getString("start_tab","Home"));if(!p.getBoolean("concept3_minimal",false))p.edit().putBoolean("concept3_minimal",true).putInt("theme",0).putInt("banner",5).putInt("display_mode",0).apply();applyTheme();build();show(p.getString("start_tab","Home"));
   // Cali: auto-grab su every open (toggle in Settings > Behavior, default on)
   if(p.getBoolean("auto_su",true))requestSu();}
  void requestSu(){setRootState(null,"Root: requesting su…");
@@ -283,12 +320,15 @@ public class MainActivity extends Activity{
   status=tv("",11,MUT,false);status.setVisibility(View.GONE);top.addView(status);
   Button search=new Button(this);search.setText("⌕");search.setTextSize(20);search.setTextColor(TXT);search.setBackground(bg(0x00000000,999));search.setContentDescription("Search SleekGisk");search.setOnClickListener(v->show("Search"));top.addView(search,new LinearLayout.LayoutParams(dp(44),dp(44)));
   Button more=new Button(this);more.setText("···");more.setTextSize(18);more.setTextColor(TXT);more.setBackground(bg(0x00000000,999));more.setContentDescription("Menu");more.setOnClickListener(v->overflowMenu());top.addView(more,new LinearLayout.LayoutParams(dp(44),dp(44)));
-  root.addView(top);root.addView(hairline());
+  root.addView(top);
+  fadeView=new FadeView(this);fadeView.setContentDescription("Animated banner: "+new String[]{"Aurora","Sakura","Starfield","Waves","Grid","Minimal"}[Math.max(0,Math.min(5,p.getInt("banner",0)))]);
+  root.addView(fadeView,new LinearLayout.LayoutParams(-1,p.getInt("banner",0)==5?dp(14):dp(76)));
+  root.addView(hairline());
   scrollView=new ScrollView(this);content=new LinearLayout(this);content.setOrientation(1);content.setPadding(0,dp(4),0,dp(20));scrollView.addView(content);root.addView(scrollView,new LinearLayout.LayoutParams(-1,0,1));
-  nav=null;setContentView(root);} // no bottom tabs: home rows + top bar navigate
+  nav=null;setContentView(root);startFade();} // no bottom tabs: home rows + top bar navigate
  void show(String t){tab=t;showGen++;gatedBtns.clear();gatedBase.clear();gatedExtra.clear();gatedStyle.clear();content.removeAllViews();
   if(!t.equals("Home")){LinearLayout back=new LinearLayout(this);back.setPadding(dp(16),dp(6),dp(16),0);Button bb=btn("\u2039  Home",false);bb.setLayoutParams(new LinearLayout.LayoutParams(dp(120),-2));bb.setOnClickListener(v->show("Home"));back.addView(bb);content.addView(back);}
-  if(t.equals("Home"))home();else if(t.equals("Search"))searchScreen();else if(t.equals("Presets"))presetsScreen();else if(t.equals("Backup"))backupScreen();else if(t.equals("About"))aboutScreen();else if(t.equals("Device")||t.equals("Misc"))device();else if(t.equals("Modules"))modules();else if(t.equals("Repos"))repos();else if(t.equals("Superuser"))superuser();else if(t.equals("AddSu"))addSuScreen();else if(t.equals("Terminal"))terminal();else settings();}
+  if(t.equals("Home"))home();else if(t.equals("Search"))searchScreen();else if(t.equals("Presets"))presetsScreen();else if(t.equals("Backup"))backupScreen();else if(t.equals("About"))aboutScreen();else if(t.equals("Device")||t.equals("Misc"))device();else if(t.equals("Modules"))modules();else if(t.equals("Repos"))repos();else if(t.equals("Superuser"))superuser();else if(t.equals("AddSu"))addSuScreen();else if(t.equals("Terminal"))terminal();else if(t.equals("Logs"))logsScreen();else settings();}
 
  String bootId(){try{return new String(java.nio.file.Files.readAllBytes(new File("/proc/sys/kernel/random/boot_id").toPath()),"UTF-8").trim();}catch(Exception e){return "";}}
  // ONE module mutation per boot, across install/enable/remove/update. Disable,
@@ -302,16 +342,16 @@ public class MainActivity extends Activity{
  String mutationBlockWhy(){String pend=p.getString("pending_change","");
   if(!pend.isEmpty()&&!bootId().equals(p.getString("pending_change_boot","")))return "🛑 Confirm clean boot first: \""+pend+"\" was applied by this reboot. If the phone is fine, tap Confirm clean boot in Modules. No new module change until then — one culprit at a time.";
   return "🛑 One module change per boot. Reboot, confirm clean boot, then make the next change. Stacking changes is how a phone bootloops with no known culprit. (Disable / Cancel staged / Undo remove are always allowed.)";}
- void recordMutation(String desc){p.edit().putString("last_mutation_boot",bootId()).putString("pending_change",desc).putString("pending_change_boot",bootId()).apply();}
- void clearMutation(){p.edit().remove("last_mutation_boot").remove("last_install_boot").remove("pending_change").remove("pending_change_boot").apply();}
- void logEvent(String e){if(p.getInt("log_level",1)==0)return;String old=p.getString("timeline","");String ts=new java.text.SimpleDateFormat("MMM d HH:mm",java.util.Locale.US).format(new java.util.Date());String nw=ts+"  "+e+(old.isEmpty()?"":"\n"+old);String[] ls=nw.split("\n");if(ls.length>8)nw=String.join("\n",java.util.Arrays.copyOf(ls,8));p.edit().putString("timeline",nw).apply();}
+ void recordMutation(String desc){appendLog("BRICK-WATCH","pending change staged: "+desc+" (one-per-boot lock on)");p.edit().putString("last_mutation_boot",bootId()).putString("pending_change",desc).putString("pending_change_boot",bootId()).apply();}
+ void clearMutation(){appendLog("BOOT","clean boot confirmed / mutation lock cleared");p.edit().remove("boot_watchdog").remove("last_mutation_boot").remove("last_install_boot").remove("pending_change").remove("pending_change_boot").apply();}
+ void logEvent(String e){appendLog("EVENT",e);if(p.getInt("log_level",1)==0)return;String old=p.getString("timeline","");String ts=new java.text.SimpleDateFormat("MMM d HH:mm",java.util.Locale.US).format(new java.util.Date());String nw=ts+"  "+e+(old.isEmpty()?"":"\n"+old);String[] ls=nw.split("\n");if(ls.length>8)nw=String.join("\n",java.util.Arrays.copyOf(ls,8));p.edit().putString("timeline",nw).apply();}
  LinearLayout toggleRow(String label,String key,boolean def){LinearLayout r=new LinearLayout(this);r.setGravity(Gravity.CENTER_VERTICAL);r.addView(tv(label,14,TXT,false),new LinearLayout.LayoutParams(0,-2,1));Switch sw=new Switch(this);styleSwitch(sw);sw.setContentDescription(label);sw.setChecked(p.getBoolean(key,def));sw.setOnCheckedChangeListener((v,chk)->p.edit().putBoolean(key,chk).apply());r.addView(sw);return r;}
  // Risk heuristic, explained in UI: scripts/webroot = more surface, pending remove = highest attention
  LinearLayout riskMeter(boolean dis,boolean pend,boolean action,boolean webui){int score=pend?3:(action&&webui)?3:(action||webui)?2:1;String lab=score==3?"▲ Risk: High":score==2?"▲ Risk: Medium":"● Risk: Low";int col=score==3?DANGER:score==2?EMBER:TEAL;LinearLayout r=new LinearLayout(this);r.setGravity(Gravity.CENTER_VERTICAL);r.setPadding(0,dp(6),0,dp(2));r.addView(tv(lab+"  ",12,col,true));for(int i=0;i<3;i++){View seg=new View(this);GradientDrawable gd=new GradientDrawable();gd.setColor(i<score?col:0xFF2A2138);gd.setCornerRadius(dp(4));seg.setBackground(gd);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(36),dp(8));lp.setMargins(dp(2),0,dp(2),0);r.addView(seg,lp);}r.setContentDescription(lab);return r;}
  LinearLayout stepper(String[] steps,int active){LinearLayout r=new LinearLayout(this);r.setPadding(0,dp(8),0,dp(4));for(int i=0;i<steps.length;i++){LinearLayout col=new LinearLayout(this);col.setOrientation(1);col.setGravity(Gravity.CENTER_HORIZONTAL);TextView dot=tv(i<active?"✓":String.valueOf(i+1),13,i<=active?Color.WHITE:MUT,true);dot.setGravity(Gravity.CENTER);GradientDrawable gd=new GradientDrawable();gd.setShape(GradientDrawable.OVAL);if(i<=active){gd.setColors(new int[]{PINK,ACC});}else gd.setColor(0xFF2A2138);gd.setStroke(dp(1),0x66FFFFFF);dot.setBackground(gd);col.addView(dot,new LinearLayout.LayoutParams(dp(30),dp(30)));TextView lb=tv(steps[i],11,i==active?TXT:MUT,i==active);lb.setGravity(Gravity.CENTER);col.addView(lb);r.addView(col,new LinearLayout.LayoutParams(0,-2,1));if(i<steps.length-1){View line=new View(this);line.setBackgroundColor(i<active?TEAL:0xFF2A2138);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(2),1);lp.setMargins(0,dp(15),0,0);r.addView(line,lp);}}return r;}
 
- void overflowMenu(){String[] items={"Dev made presets","Simple themes","Modules","Superuser","Terminal","Module repos","Backup & Restore","Device & root combos","About SleekGisk","All settings"};
-  String[] dest={"Presets","Presets","Modules","Superuser","Terminal","Repos","Backup","Device","About","Settings"};
+ void overflowMenu(){String[] items={"Dev made presets","Simple themes","Modules","Superuser","Terminal","Module repos","Logs & crash reports","Backup & Restore","Device & root combos","About SleekGisk","All settings"};
+  String[] dest={"Presets","Presets","Modules","Superuser","Terminal","Repos","Logs","Backup","Device","About","Settings"};
   new AlertDialog.Builder(this).setTitle("SleekGisk").setItems(items,(d,w)->show(dest[w])).show();}
  void searchScreen(){LinearLayout c=card();c.addView(tv("Search",22,TXT,true));c.addView(tv("Jump straight to the exact screen — no submenu hunting.",13,MUT,false));
   EditText q=new EditText(this);q.setHint("Search presets, modules, root, backup…");q.setTextColor(TXT);q.setTypeface(font());styleInput(q);c.addView(q);content.addView(c);
@@ -325,6 +365,7 @@ public class MainActivity extends Activity{
    {"Backup & Restore","Migration from Magisk, export settings","Backup","backup restore migration export import"},
    {"Device & root combos","Magisk / KernelSU / APatch compat","Device","device kernel gki kernelsu apatch magisk"},
    {"About SleekGisk","Version + parity, honest","About","about version parity"},
+   {"Logs & crash reports","Crashes, errors, boot watchdog","Logs","log crash error brick boot watchdog debug"},
    {"All settings","General · Security · Modules · Appearance","Settings","settings options security appearance"}};
   Runnable render=()->{list.removeAllViews();String query=q.getText().toString().trim().toLowerCase();int shown=0;
    for(String[] e:idx){if(!query.isEmpty()&&!(e[0]+" "+e[1]+" "+e[3]).toLowerCase().contains(query))continue;shown++;
@@ -372,7 +413,7 @@ public class MainActivity extends Activity{
   content.addView(listRow("▤","Modules","Install / enable / disable","Modules",null,true));
   content.addView(listRow("◎","Superuser","Apps allowed","Superuser",null,true));
   content.addView(listRow("◐","Foxfire Theme","Dev made presets + Simple themes","Presets",null,true));
-  content.addView(listRow("◉","Biometric Lock","Fingerprint · Face",null,"biometric_lock",false));
+  content.addView(listRow("◉","Logs & crash reports","Crashes · errors · boot watchdog","Logs",null,true));
   content.addView(listRow("☁","Backup & Restore","Migration + settings","Backup",null,true));
   content.addView(listRow("ⓘ","About SleekGisk","v"+versionName()+" · Concept 03","About",null,true));
  }

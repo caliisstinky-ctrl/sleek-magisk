@@ -1,5 +1,38 @@
 # SleekGisk release notes
 
+## v0.8.0 — Automatic crash/error/brick logging + animated banner actually renders (Jan 1, 2027)
+- AUTOMATIC LOGGING (local only, no INTERNET): uncaught-crash handler writes
+  full stack trace; every launch, module event, pending-change staging and
+  clean-boot confirmation is logged with timestamp + boot id + version to
+  Android/data/com.sleekmagisk.app/files/logs/sleekgisk.log (rotates at
+  512 KB, .1 kept). Boot watchdog: a new boot after a pending module change
+  is logged as BRICK-WATCH and surfaced until Confirm clean boot.
+- New Logs & crash reports screen (Home row, overflow menu, Search):
+  last crash, boot-watchdog warning, log tail (selectable), Share log,
+  Magisk log tail (root), Clear log. Replaces the fake Biometric Lock row
+  (it toggled nothing — cut, per every-setting-must-work).
+- BUG FIX: animated banner setting did nothing — FadeView was never added
+  to the layout. Now Aurora/Sakura/Starfield/Waves/Grid render as an
+  animated banner under the top bar (Minimal = slim strip), honoring
+  Reduce motion / animator-scale=0 / Animate toggle. Changeable in
+  Settings > Appearance, fades/themes/presets unchanged.
+- Reorganization kept clean: Concept 03 Modern Minimal default, Kyubi
+  Shrine + Mischief Fox dev presets, Simple themes, no bottom tabs,
+  search/overflow go to exact screens.
+- Honest Magisk parity: companion operates modules/superuser/terminal/
+  logs/reboot exactly via Magisk daemon; it is NOT the daemon/boot patch
+  itself (that is the unflashed Sleek fork). No manager can make arbitrary
+  root code safe — v0.7 transactional quarantine/one-per-boot/snapshot/
+  rescue remains the brick guard.
+- Tested: builds clean, APK signature v2/v3 verified, versionCode 800,
+  same package/signer (installs-over v0.7.0, settings kept), no INTERNET.
+  Emulator: NOT re-run this build — VPS SSH publickey denied from this
+  cell and no local /dev/kvm/system image; prior emulator proof was
+  companion install/launch + x86_64 Magisk daemon (Dec 30). Parent must
+  push GitHub + Sleek Hub and emulator/device-test: open app, check
+  banner animates, Logs shows APP launch line, switch banner, confirm.
+- By Cali.
+
 ## v0.7.0 — Transactional brick guard: modules can't stack, land disabled, remove is proven-safe (Jan 1, 2027)
 - Entire redo of the module mutation path after a module bricked a Pixel.
   Honest limit up front: no manager can make arbitrary root code safe.
