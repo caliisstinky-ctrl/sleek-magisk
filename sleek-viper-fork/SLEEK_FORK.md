@@ -57,3 +57,11 @@ Local Gradle daemon cannot connect in this cell; VPS build is the route.
   Not device-tested yet: Master on, EQ on, drag a band / tap +6 dB
   Boost, confirm audible change. If driver banner shows, flash the
   matching module family first and reboot.
+
+## Driver module in Hub (Jan 2, 2027)
+- SleekViper Driver AIDL + Legacy HIDL v2.1.2 zips (upstream ViPERFX_RE
+  v2.1.2, binaries/scripts unmodified, Sleek name in module.prop) hosted at
+  murder.pics/hub/modules/, listed as extraDownloads under SleekViper in
+  the Hub catalog. Hub v0.4.2 shows Extra downloads buttons in the app
+  sheet (SHA-checked, saved to Downloads, never auto-flashed).
+- See DRIVER_MODULE.md for which one / hashes / recovery.
