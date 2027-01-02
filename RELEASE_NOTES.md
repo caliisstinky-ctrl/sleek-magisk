@@ -1,5 +1,51 @@
 # SleekGisk release notes
 
+## v0.7.0 — Transactional brick guard: modules can't stack, land disabled, remove is proven-safe (Jan 1, 2027)
+- Entire redo of the module mutation path after a module bricked a Pixel.
+  Honest limit up front: no manager can make arbitrary root code safe.
+  What v0.7.0 guarantees is isolation + recoverability: exactly one
+  suspect per boot, nothing loads unproven, and every change is undoable
+  or safe-mode recoverable. Never factory reset for a module.
+- QUARANTINE INSTALL: a new/updated module is staged DISABLED. Reboot 1:
+  it lands but does not load. Confirm clean boot in Modules. Then Enable
+  is the next single change, reboot 2 loads it. Two reboots, zero stacking.
+- ONE MUTATION PER BOOT across install + enable + remove + update (was
+  install-only, and could be toggled off — now always on, no off switch).
+  After the applying reboot, mutations stay locked until Confirm clean
+  boot, which snapshots the trusted state. Disable / Cancel staged /
+  Undo remove are the safe direction and are never locked.
+- REMOVE IS PROVEN-SAFE: a live module cannot be removed. Disable it,
+  reboot, confirm clean boot without it, then Remove (uninstall.sh is
+  scanned first; destructive uninstallers are blocked, keep it disabled).
+- ZIP + SCRIPT SCAN before customize.sh ever runs: Magisk-strict id
+  (letter first — kills "."/".." ids), numeric versionCode, path
+  traversal / absolute / duplicate entries, shipped state flags,
+  >3000 entries, >512 MB ZIP / >1 GB expanded, and destructive script
+  patterns (rm -rf /data, dd to block devices, mkfs, flash, remount /system
+  writable, curl|sh, fork bomb, safe-mode tampering) in customize /
+  post-fs-data / service / uninstall / action scripts + dangerous
+  system.prop keys. Blocked = nothing installed, plain reason shown.
+- VERIFIED STAGING + AUTO-ROLLBACK: success requires installer exit 0 +
+  staged dir + staged module.prop id match + quarantine disable flag.
+  Any miss deletes the staged copy in the same root shell — a
+  half-installed module can never load. A change staged by another
+  manager also blocks stacking.
+- SNAPSHOT v2 before every change: flags + script hashes + general
+  script list, timestamped, last 10 kept. Restore now also QUARANTINES
+  any module not in the snapshot (the new culprit gets disabled, never
+  deleted) and cancels every staged install/update.
+- Catalog: incompatible modules are blocked, no more "install anyway".
+  Module mutations/reboot/rescue always confirm, even if general
+  confirms are off. action.sh is scanned before it runs.
+- Tested: 19/19 pure-logic unit tests (id/ZIP/script/prop/install
+  verdicts), snapshot/restore shell proven on a fake module tree
+  (culprit quarantined, staged cancelled, flags exact), APK signature
+  verified, same signer as v0.6.3 (installs-over, settings kept),
+  no INTERNET permission. NOT device-tested yet: update from Hub,
+  quarantine-install one harmless module, reboot (must land disabled),
+  Confirm clean boot, Enable, reboot, confirm it loads.
+- By Cali.
+
 ## v0.6.3 — Brick guard: module installs can't stack into a bootloop (Jan 1, 2027)
 - Why: adding/removing a module bricked a Pixel (factory reset).
   SleekGisk installed any ZIP blind, let installs stack in one boot, and
