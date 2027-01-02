@@ -65,3 +65,28 @@ Local Gradle daemon cannot connect in this cell; VPS build is the route.
   the Hub catalog. Hub v0.4.2 shows Extra downloads buttons in the app
   sheet (SHA-checked, saved to Downloads, never auto-flashed).
 - See DRIVER_MODULE.md for which one / hashes / recovery.
+
+## 2.1.2-sleek.4 (2124) — toggles actually reach audio + UI stability
+Video (Jan 2): Master on, Playback Gain on, strength dragged to 1.9x —
+no audible change; section expanded/collapsed by itself at the end.
+- Global/per-session arbitration: global (session 0) alone is silently
+  ignored on this ROM; per-session alone needs root session
+  discovery. Both effects are now created + param-synced, per-session
+  enabled while a music session exists, global otherwise. No double DSP.
+- AudioEffect priority 0 -> 100 (ROM EQ panel was winning control;
+  setEnabled/setParameter silently ignored), enabled-mismatch logged,
+  set() with no live effect logged instead of silently lost.
+- DriverProbe: descriptor.type included (implementation uuid is the
+  same for both families, AIDL check could never pass); probe cached
+  3s instead of ServiceManager reflection + queryEffects() IPC on
+  every slider tick on the UI thread.
+- Param dispatch moved off UI thread, coalesced latest-per-param.
+- UI freaking: removed AnimatedContent(editing)+animateItem(spring)
+  from every card (placement animation fought expand/collapse);
+  expanded state keyed by section title; expand tap target is
+  icon+title only (Switch no longer inside the clickable row);
+  slider no longer overwritten by stale external value mid-drag.
+- Legacy HIDL driver confirmed installed on the test Pixel 6
+  (AIDL zip aborted clean, legacy flashed). Test: play music, Master
+  on, EQ/Playback Gain toggle + drag — audible change; section stays
+  put. Not device-tested by Muse.

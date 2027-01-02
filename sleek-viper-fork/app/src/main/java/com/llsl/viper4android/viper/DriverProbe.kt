@@ -14,8 +14,32 @@ import com.llsl.viper4android.utils.FileLogger
  */
 @SuppressLint("PrivateApi")
 object DriverProbe {
+    // sleek.4: probing did ServiceManager reflection + queryEffects() IPC
+    // on EVERY slider tick (main thread) — UI freaking/jank while dragging.
+    // Cache the probe briefly; a module flash needs a reboot anyway.
+    private const val CACHE_MS = 3_000L
+    @Volatile private var cachedAt = 0L
+    @Volatile private var cachedControl = false
+    @Volatile private var cachedUuids: Set<String> = emptySet()
+
+    private fun refreshIfStale() {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (now - cachedAt < CACHE_MS) return
+        synchronized(this) {
+            if (now - cachedAt < CACHE_MS) return
+            cachedControl = probeControl()
+            cachedUuids = probeUuids()
+            cachedAt = now
+        }
+    }
+
     /** RE-AIDL module registers this binder service. Definitive AIDL signal. */
-    fun controlServicePresent(): Boolean =
+    fun controlServicePresent(): Boolean {
+        refreshIfStale()
+        return cachedControl
+    }
+
+    private fun probeControl(): Boolean =
         runCatching {
             val binder =
                 Class
@@ -25,10 +49,21 @@ object DriverProbe {
             binder != null
         }.getOrDefault(false)
 
-    /** Effect UUIDs the audio HAL actually advertises. */
-    fun advertisedEffectUuids(): Set<String> =
+    /** Effect UUIDs the audio HAL actually advertises.
+     *  sleek.4: descriptor.uuid is the IMPLEMENTATION uuid (90380da3…
+     *  for both families); the family lives in descriptor.type
+     *  (ec7178ec… legacy / 7261676f… AIDL). Mapping only .uuid meant
+     *  the AIDL type check could never be true. Include both. */
+    fun advertisedEffectUuids(): Set<String> {
+        refreshIfStale()
+        return cachedUuids
+    }
+
+    private fun probeUuids(): Set<String> =
         runCatching {
-            AudioEffect.queryEffects().map { it.uuid.toString() }.toSet()
+            AudioEffect.queryEffects()
+                .flatMap { listOf(it.type.toString(), it.uuid.toString()) }
+                .toSet()
         }.getOrDefault(emptySet())
 
     /**

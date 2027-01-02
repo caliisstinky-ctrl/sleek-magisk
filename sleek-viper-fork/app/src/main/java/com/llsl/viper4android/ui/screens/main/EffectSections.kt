@@ -133,8 +133,10 @@ fun EffectSection(
     initiallyExpanded: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    var expanded by rememberSaveable { mutableStateOf(initiallyExpanded) }
-    var showHelpDialog by rememberSaveable { mutableStateOf(false) }
+    // sleek.4: key by title — unkeyed saveable state in a LazyColumn
+    // restored onto the wrong card / reset, sections freaked open/closed.
+    var expanded by rememberSaveable(title) { mutableStateOf(initiallyExpanded) }
+    var showHelpDialog by rememberSaveable(title) { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
 
     Card(
@@ -155,46 +157,44 @@ fun EffectSection(
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .then(
-                            if (toggleOnly) {
-                                Modifier.combinedClickable(
-                                    onClick = {},
-                                    onLongClick = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        showHelpDialog = true
-                                    },
-                                )
-                            } else {
-                                Modifier.combinedClickable(
-                                    onClick = { expanded = !expanded },
-                                    onLongClick = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        showHelpDialog = true
-                                    },
-                                )
-                            },
-                        ).padding(
+                        .padding(
                             horizontal = EffectHeaderHorizontalPadding,
                             vertical = EffectHeaderVerticalPadding,
                         ),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (icon != null) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        modifier = Modifier.size(EffectHeaderIconSize),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                // sleek.4: expand tap target is icon+title only. The whole
+                // row was combinedClickable with the Switch inside it, so
+                // toggling could also flip expansion (UI freaking).
+                Row(
+                    modifier =
+                        Modifier
+                            .weight(1f)
+                            .combinedClickable(
+                                onClick = { if (!toggleOnly) expanded = !expanded },
+                                onLongClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    showHelpDialog = true
+                                },
+                            ).padding(vertical = UiDimens.XSmall),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (icon != null) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            modifier = Modifier.size(EffectHeaderIconSize),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(modifier = Modifier.width(EffectHeaderIconSpacing))
+                    }
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
-                    Spacer(modifier = Modifier.width(EffectHeaderIconSpacing))
                 }
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f),
-                )
                 if (hasEnableSwitch) {
                     Switch(
                         checked = enabled,
@@ -208,8 +208,8 @@ fun EffectSection(
             if (!toggleOnly) {
                 AnimatedVisibility(
                     visible = expanded,
-                    enter = expandVertically(),
-                    exit = shrinkVertically(),
+                    enter = expandVertically(androidx.compose.animation.core.tween(180)),
+                    exit = shrinkVertically(androidx.compose.animation.core.tween(150)),
                 ) {
                     Column(
                         modifier =

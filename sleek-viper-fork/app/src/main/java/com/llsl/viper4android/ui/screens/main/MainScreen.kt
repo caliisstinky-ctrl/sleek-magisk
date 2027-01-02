@@ -757,27 +757,17 @@ private fun EffectList(
             }
         }
         item(key = "masterLimiter") {
-            AnimatedContent(
-                targetState = editing,
-                modifier = Modifier.animateItem(placementSpec = spring(stiffness = Spring.StiffnessMediumLow)),
-                transitionSpec = { fadeIn(tween(140)) togetherWith fadeOut(tween(100)) },
-                label = "masterLimiterEditMode",
-            ) { editMode ->
-                if (editMode) {
-                    MasterLimiterEditHeader()
-                } else {
-                    key(editSessionVersion) {
-                        Box(modifier = Modifier.graphicsLayer { this.alpha = alpha }) {
-                            MasterLimiterRows(state, viewModel)
-                        }
-                    }
+            if (editing) {
+                MasterLimiterEditHeader()
+            } else {
+                Box(modifier = Modifier.graphicsLayer { this.alpha = alpha }) {
+                    MasterLimiterRows(state, viewModel)
                 }
             }
         }
         items(visibleCards, key = EffectCardItem::id) { card ->
             val dragging = draggedId == card.id
-            AnimatedContent(
-                targetState = editing,
+            Box(
                 modifier =
                     if (dragging) {
                         Modifier.zIndex(1f).graphicsLayer {
@@ -785,12 +775,10 @@ private fun EffectList(
                             translationY = if (item != null) draggedTop - item.offset else 0f
                         }
                     } else {
-                        Modifier.animateItem(placementSpec = spring(stiffness = Spring.StiffnessMediumLow))
+                        Modifier
                     },
-                transitionSpec = { fadeIn(tween(140)) togetherWith fadeOut(tween(100)) },
-                label = "effectEditMode",
-            ) { editMode ->
-                if (editMode) {
+            ) {
+                if (editing) {
                     EffectEditRow(
                         card = card,
                         dragHandle =
@@ -820,9 +808,7 @@ private fun EffectList(
                         onHide = { onToggleHidden(card.id, true) },
                     )
                 } else {
-                    key(card.id, editSessionVersion) {
-                        Box(modifier = Modifier.graphicsLayer { this.alpha = alpha }) { card.content() }
-                    }
+                    Box(modifier = Modifier.graphicsLayer { this.alpha = alpha }) { card.content() }
                 }
             }
         }
@@ -836,18 +822,11 @@ private fun EffectList(
                 )
             }
             items(hiddenCards, key = { "hidden-${it.id}" }) { card ->
-                AnimatedVisibility(
-                    visible = true,
-                    modifier = Modifier.animateItem(placementSpec = spring(stiffness = Spring.StiffnessMediumLow)),
-                    enter = fadeIn(tween(150)) + androidx.compose.animation.expandVertically(tween(150)),
-                    exit = fadeOut(tween(100)) + androidx.compose.animation.shrinkVertically(tween(100)),
-                ) {
-                    EffectEditRow(
-                        card = card,
-                        hidden = true,
-                        onRestore = { onToggleHidden(card.id, false) },
-                    )
-                }
+                EffectEditRow(
+                    card = card,
+                    hidden = true,
+                    onRestore = { onToggleHidden(card.id, false) },
+                )
             }
         }
     }

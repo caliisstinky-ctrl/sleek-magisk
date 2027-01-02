@@ -37,6 +37,8 @@ import org.json.JSONObject
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
 import java.util.zip.CRC32
 import javax.inject.Inject
 
@@ -133,6 +135,15 @@ class ViperService : LifecycleService() {
         object : LinkedHashMap<String, DecodedKernel>(4, 0.75f, true) {
             override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, DecodedKernel>?) = size > 3
         }
+
+    // sleek.4: param dispatch (AudioEffect IPC) ran on the UI thread on
+    // every slider tick -> jank/freaking. Single background thread,
+    // latest value per param wins (coalesced while queued).
+    private val dispatchExecutor = Executors.newSingleThreadExecutor { r ->
+        Thread(r, "viper-dispatch").apply { isDaemon = true }
+    }
+    private val pendingParams = ConcurrentHashMap<Int, ParamValue>()
+    @Volatile private var dispatchQueued = false
 
     private var bootMasterEnabled: Boolean = false
     private val masterEnabled: Boolean
@@ -236,13 +247,21 @@ class ViperService : LifecycleService() {
             return
         }
         val newGlobalEffect = globalMode && effectRegistry.globalEffect() == null
-        if (globalMode) {
-            if (newGlobalEffect) initGlobalEffect()
-        } else {
-            if (sessionMonitor == null) startSessionMonitor()
-        }
+        if (globalMode && newGlobalEffect) initGlobalEffect()
+        // sleek.4: always run the session monitor too. Global-only was
+        // silently ignored on this ROM (toggles did nothing);
+        // per-session is upstream's path. Arbitration below prevents
+        // double processing.
+        if (sessionMonitor == null) startSessionMonitor()
         effectRegistry.liveEffects().forEach { it.enabled = true }
+        arbitrateGlobal()
         transport.pushFullState(state, forceBulk = newGlobalEffect)
+    }
+
+    /** Enable global only when no per-session effect is processing. */
+    private fun arbitrateGlobal() {
+        if (!globalMode) return
+        effectRegistry.setGlobalEnabled(masterEnabled && !effectRegistry.hasSessions())
     }
 
     private var currentServiceDeviceId: String = ""
@@ -346,6 +365,7 @@ class ViperService : LifecycleService() {
     }
 
     override fun onDestroy() {
+        dispatchExecutor.shutdownNow()
         stopSessionMonitor()
         audioOutputDetector?.stop()
         audioOutputDetector = null
@@ -379,7 +399,7 @@ class ViperService : LifecycleService() {
         }
 
     private fun reconcileSessions() {
-        if (!masterEnabled || globalMode) return
+        if (!masterEnabled) return
 
         val openSessions = effectRegistry.getOpenSessions()
         for ([sessionId, pkg] in openSessions) {
@@ -415,13 +435,6 @@ class ViperService : LifecycleService() {
             )
             return
         }
-        if (globalMode) {
-            FileLogger.d(
-                "Service",
-                "Global mode: skipping per-app session $sessionId ($packageName)",
-            )
-            return
-        }
         if (!isAppAllowed(packageName)) {
             FileLogger.i(
                 "Service",
@@ -435,6 +448,7 @@ class ViperService : LifecycleService() {
         }
 
         effectRegistry.openSession(sessionId, packageName) ?: return
+        arbitrateGlobal()
 
         lifecycleScope.launch {
             dispatchFullStateToEffect()
@@ -444,6 +458,7 @@ class ViperService : LifecycleService() {
 
     private fun closeSession(sessionId: Int) {
         effectRegistry.closeSession(sessionId)
+        arbitrateGlobal()
     }
 
     private fun releaseAllSessions() {
@@ -454,13 +469,36 @@ class ViperService : LifecycleService() {
         param: Int,
         value: ParamValue,
     ) {
-        ensureTransport()
-        // A toggle must never dispatch into an empty effect list:
-        // in global mode create + enable the global effect first.
-        if (masterEnabled && globalMode) {
-            effectRegistry.ensureGlobal()?.enabled = true
+        // Coalesce rapid slider ticks; dispatch off the UI thread.
+        pendingParams[param] = value
+        synchronized(this) {
+            if (dispatchQueued) return
+            dispatchQueued = true
         }
-        transport.set(param, value)
+        dispatchExecutor.execute {
+            while (true) {
+                val batch = pendingParams.entries.toList()
+                if (batch.isEmpty()) {
+                    synchronized(this@ViperService) { dispatchQueued = false }
+                    // Re-check after clearing the flag (lost-wakeup guard).
+                    if (pendingParams.isEmpty()) break
+                    synchronized(this@ViperService) {
+                        if (dispatchQueued) break
+                        dispatchQueued = true
+                    }
+                    continue
+                }
+                batch.forEach { (k, v) -> pendingParams.remove(k, v) }
+                runCatching {
+                    ensureTransport()
+                    if (masterEnabled && globalMode) {
+                        effectRegistry.ensureGlobal()
+                        arbitrateGlobal()
+                    }
+                    batch.forEach { (k, v) -> transport.set(k, v) }
+                }.onFailure { FileLogger.e("Service", "param dispatch failed", it) }
+            }
+        }
     }
 
     fun dispatchFullState(state: EffectState) {
@@ -632,12 +670,10 @@ class ViperService : LifecycleService() {
             applyState(EffectState(), false)
             return
         }
-        if (enabled) {
-            stopSessionMonitor()
-            releaseAllSessions()
-        } else {
+        if (!enabled) {
             effectRegistry.releaseGlobal()
         }
+        // sleek.4: session monitor keeps running either way (arbitration).
         lifecycleScope.launch {
             applyState(currentDeviceState(), true)
         }

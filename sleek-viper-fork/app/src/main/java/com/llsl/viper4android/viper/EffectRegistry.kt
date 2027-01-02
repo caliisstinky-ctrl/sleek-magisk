@@ -79,6 +79,17 @@ class EffectRegistry {
 
     fun globalEffect(): ViperEffect? = synchronized(lock) { globalEffect }
 
+    fun hasSessions(): Boolean = synchronized(lock) { sessions.size > 0 }
+
+    /** sleek.4 arbitration: global (session 0) and per-session effects
+     *  must never both process (double DSP), but global alone is
+     *  silently ignored on some ROMs and per-session alone needs root
+     *  session discovery. Keep both created + param-synced, enable
+     *  per-session when present, global otherwise. */
+    fun setGlobalEnabled(enabled: Boolean) {
+        synchronized(lock) { globalEffect?.enabled = enabled }
+    }
+
     fun liveEffects(): List<ViperEffect> =
         synchronized(lock) {
             buildList {

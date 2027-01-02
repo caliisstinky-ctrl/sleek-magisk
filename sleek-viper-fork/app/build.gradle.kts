@@ -25,8 +25,8 @@ android {
         applicationId = "com.llsl.viper4android"
         minSdk = 28
         targetSdk = 37
-        versionCode = 2123
-        versionName = "2.1.2-sleek.3"
+        versionCode = 2124
+        versionName = "2.1.2-sleek.4"
     }
 
     androidResources {
